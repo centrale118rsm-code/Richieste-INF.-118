@@ -218,6 +218,25 @@
         .change-name-btn:hover { background: rgba(255,255,255,0.3); }
         @media (hover: hover) and (pointer: fine) { .change-name-btn { display: inline-flex; } }
     </style>
+    <style>
+        /* Saldi dell'operatore (03/12/2026, Mat): quanto resta di ferie e permessi */
+        #my-saldi { display:none; margin:12px 15px 2px; padding:14px 14px 12px; border-radius:16px; background:var(--bg-card,#fff); border:1px solid var(--border,#e2e8f0); box-shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06); }
+        #my-saldi.show { display:block; }
+        #my-saldi .ms-h { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+        #my-saldi .ms-h .material-icons-round { width:32px; height:32px; border-radius:10px; background:rgba(37,99,235,.1); color:var(--primary,#2563eb); display:flex; align-items:center; justify-content:center; font-size:19px; }
+        #my-saldi .ms-h b { flex:1; font-size:.95rem; color:var(--text-main,#0f172a); }
+        #my-saldi .ms-h small { font-size:.7rem; color:var(--text-sec,#64748b); font-weight:600; }
+        #my-saldi .ms-g { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+        #my-saldi .ms-c { padding:10px 11px; border-radius:12px; background:var(--bg,#f3f5fa); }
+        #my-saldi .ms-c span { display:block; font-size:.72rem; font-weight:700; color:var(--text-sec,#64748b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #my-saldi .ms-c b { display:block; font-size:1.45rem; font-weight:900; color:var(--text-main,#0f172a); line-height:1.15; margin-top:2px; }
+        #my-saldi .ms-c b small { font-size:.72rem; font-weight:700; color:var(--text-sec,#64748b); margin-left:3px; }
+        #my-saldi .ms-bar { height:5px; border-radius:3px; background:rgba(100,116,139,.18); margin-top:7px; overflow:hidden; }
+        #my-saldi .ms-bar i { display:block; height:100%; border-radius:3px; background:#16a34a; }
+        #my-saldi .ms-c.low b { color:#d97706; } #my-saldi .ms-c.low .ms-bar i { background:#f59e0b; }
+        #my-saldi .ms-c.out b { color:#dc2626; } #my-saldi .ms-c.out .ms-bar i { background:#ef4444; }
+        #my-saldi .ms-f { margin-top:8px; font-size:.7rem; color:var(--text-sec,#64748b); line-height:1.35; }
+    </style>
 </head>
 <body>
 
@@ -270,6 +289,7 @@
         </div>
     </header>
 
+    <section id="my-saldi" aria-live="polite"></section>
     <main id="requests-container"></main>
 
     <button class="fab" id="mainFab" disabled onclick="window.openAddModal()">
@@ -1137,6 +1157,7 @@
         let SALDI_R = null;
         authReadyPromise.then(() => onSnapshot(doc(db, "infermieri26_config", SALDI_DOC_ID), (snap) => {
             SALDI_R = snap.exists() ? snap.data() : null;
+            if (window.renderMySaldi) window.renderMySaldi();
             updateSaldoBox();
         }, (err) => console.warn("Saldi non disponibili:", err)));
         function saldoFor(name) {
@@ -1298,9 +1319,35 @@
         // ============================================================
         // HEADER / LOGIN
         // ============================================================
+        // ── Saldi dell'operatore in cima alla pagina (03/12/2026, Mat) ──
+        // Entrando con il nome di un operatore si vede subito quanto resta di congedo ordinario,
+        // permessi straordinari, permessi notte e permesso legge (dati pubblicati dal programma turni).
+        // Per la Centrale / admin non si mostra (non è una persona con un saldo).
+        window.renderMySaldi = function () {
+            const box = document.getElementById('my-saldi'); if (!box) return;
+            const me = currentUser || '', mgr = window.isAdmin || /^centrale/i.test(me);
+            const S = SALDI_R, sal = (!mgr && me) ? saldoFor(me) : null;
+            if (!sal) { box.classList.remove('show'); return; }
+            const r2 = v => Math.round((Number(v) || 0) * 100) / 100, it = v => String(r2(v)).replace('.', ',');
+            const ROWS = [['co', 'Congedo ordinario', 'gg'], ['str', 'Permessi straordinari', 'gg'], ['pn', 'Permessi notte', 'gg'], ['pl', 'Permesso legge', 'ore']];
+            const cells = ROWS.filter(([k]) => sal[k] && Number(sal[k].max) > 0).map(([k, lbl, u]) => {
+                const max = Number(sal[k].max), left = r2(max - (Number(sal[k].used) || 0)), pct = Math.max(0, Math.min(100, left / max * 100));
+                const cls = left <= 0 ? 'out' : pct <= 25 ? 'low' : '';
+                return `<div class="ms-c ${cls}" title="Usati o già in calendario: ${it(sal[k].used)} su ${it(max)} ${u}"><span>${lbl}</span><b>${it(Math.max(0, left))}<small>/ ${it(max)} ${u}</small></b><div class="ms-bar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+            });
+            if (!cells.length) { box.classList.remove('show'); return; }
+            let when = '';
+            const at = S && (S.updatedAt || S.at); if (at) { const d = new Date(at); if (!isNaN(d)) when = 'aggiornati il ' + d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+            box.innerHTML = `<div class="ms-h"><span class="material-icons-round">account_balance_wallet</span><b>Ti restano${S && S.year ? ' nel ' + esc(S.year) : ''}</b><small>${esc(when)}</small></div>
+                <div class="ms-g">${cells.join('')}</div>
+                <div class="ms-f">Contano anche le assenze già messe in calendario, non solo quelle fatte. Le richieste non ancora inserite nei turni non sono comprese.</div>`;
+            box.classList.add('show');
+        };
+
         function updateHeaderName(name) {
             document.getElementById('headerUserName').textContent = name;
             document.getElementById('loginStatusDisplay').style.display = 'block';
+            if (window.renderMySaldi) window.renderMySaldi();
         }
 
         // Il pulsante "+" resta disabilitato finché non sappiamo con certezza chi è
@@ -2009,6 +2056,11 @@
                 if (payload.type === 'copertura_reperibilita') payload.autoApplied = doSyncRep;
                 let requestId;
                 if (window.editingId) {
+                    const oldR = requests.find(x => x.id === window.editingId);
+                    if (oldR && payload.type === 'copertura_reperibilita' && ['name', 'swapWith', 'timeSlot', 'dateFrom'].every(k => (oldR[k] ?? null) === (payload[k] ?? null))) {
+                        // stessa cessione: l'ok del collega già dato resta valido (e le vecchie non lo chiedono)
+                        if (oldR.needsAccept === true) payload.accepted = !!oldR.accepted; else { delete payload.needsAccept; delete payload.accepted; }
+                    }
                     await updateDoc(doc(db, "richieste_infermieri", window.editingId), payload);
                     requestId = window.editingId;
                 } else {
@@ -2059,12 +2111,14 @@
         window.toggleAdmin = async function() {
             if (window.isAdmin) {
                 window.isAdmin = false;
+                if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
                 document.getElementById('adminIcon').style.color = "white";
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
                 if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
+                    if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
                     document.getElementById('adminIcon').style.color = "#fde047";
                     alert("Accesso Admin effettuato.");
                 } else if (pwd !== null) {
