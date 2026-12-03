@@ -1209,14 +1209,38 @@
         // Le cessioni di reperibilità entrano da sole nel programma turni: sono già "inserite"
         // (verdi, senza spunta). Resta la possibilità di modificarle o ritirarle.
         function isAutoRep(r) {
-            return !!r && r.type === 'copertura_reperibilita' && !r.obscured && (r.autoApplied === true || BIBBIA_CONFIG_R.autoSyncReperibilita !== false);
+            return !!r && r.type === 'copertura_reperibilita' && !r.obscured && !(r.needsAccept === true && !r.accepted) && (r.autoApplied === true || BIBBIA_CONFIG_R.autoSyncReperibilita !== false);
         }
 
         // Ricalcola e riscrive le cessioni di una richiesta "copertura_reperibilita".
+        // Cessione di reperibilità (03/12/2026): entra nei turni solo dopo che il collega che la
+        // prende ha accettato (tasti Accetto / Rifiuto nella sua riga). Le richieste vecchie, senza
+        // "needsAccept", restano come prima.
+        const repWaitsAccept = (r) => !!r && r.type === 'copertura_reperibilita' && !r.obscured && r.needsAccept === true && !r.accepted;
+        const repSameName = (a, b) => !!a && !!b && normalizeRepNameR(a) === normalizeRepNameR(b);
+        window.answerCessione = async function(id, ok) {
+            const r = (requests || []).find(x => x.id === id);
+            if (!r || !repWaitsAccept(r)) return;
+            if (!repSameName(currentUser, r.swapWith) && !window.isAdmin) { alert("Solo " + r.swapWith + " può rispondere a questa cessione."); return; }
+            const quando = (r.dateFrom || "").split("-").reverse().join("/") + (r.timeSlot ? " (" + r.timeSlot + ")" : "");
+            if (!confirm(ok ? "Prendi tu la reperibilità di " + r.name + " del " + quando + "?\n\nEntrerà in automatico nel programma turni." : "Rifiuti la reperibilità di " + r.name + " del " + quando + "?")) return;
+            try {
+                if (ok) {
+                    const upd = { accepted: true, acceptedBy: currentUser || "", acceptedAt: new Date().toISOString() };
+                    await updateDoc(doc(db, "richieste_infermieri", id), upd);
+                    if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) await syncReperibilitaOverrides(id, { ...r, ...upd });
+                } else {
+                    await updateDoc(doc(db, "richieste_infermieri", id), { refused: true, refusedBy: currentUser || "", refusedAt: new Date().toISOString(), obscured: true });
+                    await removeReperibilitaOverrides(id);
+                }
+            } catch (e) { console.error(e); alert("Non sono riuscito a salvare la risposta: riprova."); }
+        };
+
         async function syncReperibilitaOverrides(requestId, r) {
             await removeReperibilitaOverrides(requestId);
             if (r.type !== 'copertura_reperibilita') return;
             if (r.obscured) return;
+            if (r.needsAccept === true && !r.accepted) return; // aspetta l'ok del collega che la prende
             if (!r.swapWith || !r.timeSlot || !r.dateFrom) return;
             const cessioni = {};
             r.timeSlot.split(", ").map(s => s.trim()).filter(Boolean).forEach(slot => {
@@ -1855,6 +1879,7 @@
                 insertedInShifts:  false,
                 insertedAt:        null
             };
+            if (payload.type === 'copertura_reperibilita') { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega
             if (reqType === 'cambio_turno') {
                 payload.nightSwap = !!nightSwap;
                 payload.otherDate = nightSwap ? nightSwap.otherDate : null;
@@ -2203,6 +2228,9 @@
                 if (r.swapWith) periodDetails += ` ↔ ${esc(r.swapWith)}`;
 
                 const adminTag     = (r.obscured && (window.isAdmin || currentUser === 'Centrale 118')) ? `<span style="color:#ef4444;font-size:0.65rem;margin-right:4px;">[OSCURATA]</span>` : '';
+                const acceptHtml = repWaitsAccept(r) ? ((repSameName(currentUser, r.swapWith) || window.isAdmin)
+                    ? `<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn-quick-insert" style="background:#059669;color:#fff;border-color:#059669" onclick="event.stopPropagation(); window.answerCessione('${r.id}', true)">Accetto</button><button class="btn-quick-insert" style="background:#fff;color:#dc2626;border-color:#ef4444" onclick="event.stopPropagation(); window.answerCessione('${r.id}', false)">Rifiuto</button></span>`
+                    : `<span style="color:#d97706;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #f59e0b;">⏳ Attende l'ok di ${esc(r.swapWith)}</span>`) : '';
                 const insertButton = isAutoRep(r) ? `<span style="color:#059669;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:4px;font-size:0.65rem;border:1px solid #10b981;display:inline-flex;align-items:center;gap:3px;"><span class="material-icons-round" style="font-size:13px">bolt</span>Inserita in automatico</span>`
                     : (!r.obscured && window.isAdmin) ? `
                     <button class="btn-quick-insert ${r.insertedInShifts ? 'inserted' : ''}" onclick="event.stopPropagation(); window.toggleInserted('${r.id}', ${r.insertedInShifts})">
@@ -2221,9 +2249,9 @@
                             <div class="row-details">
                                 <span style="color:var(--text-sec);">Tipo:</span> <strong>${esc(getLabel(r.type))}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
                             </div>
-                            ${(!r.obscured && (caposalaBadge || insertButton)) ? `
+                            ${(!r.obscured && (acceptHtml || caposalaBadge || insertButton)) ? `
                             <div class="row-actions">
-                                <div>${caposalaBadge}</div>
+                                <div>${acceptHtml}${caposalaBadge}</div>
                                 <div>${insertButton}</div>
                             </div>` : ''}
                         </div>
