@@ -590,6 +590,12 @@
     </div>
 
     <script type="module">
+        // Testo scritto da chiunque (nomi, note, motivazioni): sempre come testo, mai come HTML (03/12/2026).
+        const esc = (s) => (s === undefined || s === null ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        window.esc = esc;
+        // id dei documenti usati negli onclick: solo lettere, numeri, _ e -
+        const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, where, getDocs, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
@@ -1335,7 +1341,7 @@
         // ============================================================
         onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
             savedNotes = [];
-            snapshot.forEach(d => savedNotes.push({ id: d.id, ...d.data() }));
+            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) savedNotes.push({ id: d.id, ...d.data() }); });
             window.renderNotes();
         });
 
@@ -1359,7 +1365,7 @@
                             <span style="font-size: 0.7rem; font-weight: 700; color: #854d0e;">${dateStr}</span>
                             ${deleteBtn}
                         </div>
-                        <div style="font-size: 0.85rem; color: #451a03; white-space: pre-wrap;">${n.testo}</div>
+                        <div style="font-size: 0.85rem; color: #451a03; white-space: pre-wrap;">${esc(n.testo)}</div>
                     </div>`;
             });
         };
@@ -1575,7 +1581,7 @@
         // ============================================================
         onSnapshot(query(collection(db, "richieste_infermieri"), orderBy("timestamp", "desc")), (snapshot) => {
             requests = [];
-            snapshot.forEach(d => requests.push({ id: d.id, ...d.data() }));
+            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
             window.renderRequests();
             tryOpenPendingDeepLink();
         });
@@ -1809,7 +1815,7 @@
                         mismatches.push(`Il tuo turno quel giorno risulta ${SHIFT_NAMES[myActual] || myActual}, non ${SHIFT_NAMES[myShift]}.`);
                     }
                     if (otherActual && otherActual !== otherShift) {
-                        mismatches.push(`Il turno di ${otherName} quel giorno risulta ${SHIFT_NAMES[otherActual] || otherActual}, non ${SHIFT_NAMES[otherShift]}.`);
+                        mismatches.push(`Il turno di ${esc(otherName)} quel giorno risulta ${SHIFT_NAMES[otherActual] || otherActual}, non ${SHIFT_NAMES[otherShift]}.`);
                     }
                     if (mismatches.length > 0) {
                         alert("⚠️ Il cambio turno indicato non corrisponde al programma turni:\n\n" + mismatches.join("\n") + "\n\nCorreggi i turni indicati e riprova.");
@@ -1987,14 +1993,17 @@
         // ============================================================
         // ADMIN
         // ============================================================
-        window.toggleAdmin = function() {
+        // Password admin = password del coordinatore (03/12/2026): qui solo l'impronta, mai la password.
+        const ADMIN_PW_H = '4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a';
+        const adminPwHash = async (pw) => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pw118|' + String(pw || '').trim().toLowerCase())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
+        window.toggleAdmin = async function() {
             if (window.isAdmin) {
                 window.isAdmin = false;
                 document.getElementById('adminIcon').style.color = "white";
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
-                if (pwd === "00") {
+                if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
                     document.getElementById('adminIcon').style.color = "#fde047";
                     alert("Accesso Admin effettuato.");
@@ -2155,7 +2164,7 @@
                             <div class="row-icon bg-default"><span class="material-icons-round" style="font-size:18px">visibility_off</span></div>
                             <div class="row-content">
                                 <div class="row-header">
-                                    <div class="row-title">${r.name}</div>
+                                    <div class="row-title">${esc(r.name)}</div>
                                     <div class="row-date-sent">Richiesta del: ${sendDate}</div>
                                 </div>
                                 <div class="row-details" style="color: #ef4444; font-weight: 700;">Richiesta Ritirata / Oscurata</div>
@@ -2176,9 +2185,9 @@
                 }
 
                 let periodDetails = dateStr;
-                if (r.type === 'copertura_reperibilita' && r.timeSlot) periodDetails += ` (${r.timeSlot})`;
-                if (r.nightSwap && r.otherDate) periodDetails = `Notte ${formatDateIt(r.dateFrom)} ↔ notte ${formatDateIt(r.otherDate)}`;
-                if (r.swapWith) periodDetails += ` ↔ ${r.swapWith}`;
+                if (r.type === 'copertura_reperibilita' && r.timeSlot) periodDetails += ` (${esc(r.timeSlot)})`;
+                if (r.nightSwap && r.otherDate) periodDetails = `Notte ${esc(formatDateIt(r.dateFrom))} ↔ notte ${esc(formatDateIt(r.otherDate))}`;
+                if (r.swapWith) periodDetails += ` ↔ ${esc(r.swapWith)}`;
 
                 const adminTag     = (r.obscured && (window.isAdmin || currentUser === 'Centrale 118')) ? `<span style="color:#ef4444;font-size:0.65rem;margin-right:4px;">[OSCURATA]</span>` : '';
                 const insertButton = isAutoRep(r) ? `<span style="color:#059669;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:4px;font-size:0.65rem;border:1px solid #10b981;display:inline-flex;align-items:center;gap:3px;"><span class="material-icons-round" style="font-size:13px">bolt</span>Inserita in automatico</span>`
@@ -2193,11 +2202,11 @@
                         <div class="row-icon ${getColor(r.type)}"><span class="material-icons-round" style="font-size:18px">${getIcon(r.type)}</span></div>
                         <div class="row-content">
                             <div class="row-header">
-                                <div class="row-title">${adminTag}${r.name}</div>
+                                <div class="row-title">${adminTag}${esc(r.name)}</div>
                                 <div class="row-date-sent">Richiesta del: ${sendDate}</div>
                             </div>
                             <div class="row-details">
-                                <span style="color:var(--text-sec);">Tipo:</span> <strong>${getLabel(r.type)}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
+                                <span style="color:var(--text-sec);">Tipo:</span> <strong>${esc(getLabel(r.type))}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
                             </div>
                             ${(!r.obscured && (caposalaBadge || insertButton)) ? `
                             <div class="row-actions">
@@ -2275,17 +2284,17 @@
                         </div>
                      </div>`;
 
-            html += `<div class="detail-item"><div class="detail-label">Operatore</div><div class="detail-value">${r.name}</div></div>
-                     <div class="detail-item"><div class="detail-label">Tipo Richiesta</div><div class="detail-value">${getLabel(r.type)}</div></div>`;
+            html += `<div class="detail-item"><div class="detail-label">Operatore</div><div class="detail-value">${esc(r.name)}</div></div>
+                     <div class="detail-item"><div class="detail-label">Tipo Richiesta</div><div class="detail-value">${esc(getLabel(r.type))}</div></div>`;
 
-            if (r.swapWith) html += `<div class="detail-item"><div class="detail-label">Cambio/Copertura con</div><div class="detail-value" style="color:var(--primary)">${r.swapWith}</div></div>`;
-            if (r.nightSwap && r.otherDate) html += `<div class="detail-item"><div class="detail-label">Cambio notte</div><div class="detail-value">Notte ${formatDateIt(r.dateFrom)} di ${r.name} ↔ notte ${formatDateIt(r.otherDate)} di ${r.swapWith}<div style="font-size:0.8rem;font-weight:600;color:#3730a3;margin-top:6px;line-height:1.45;">${nightHowText(r)}</div></div></div>`;
-            if (r.timeSlot) html += `<div class="detail-item"><div class="detail-label">Fasce Orarie Scelte</div><div class="detail-value">${r.timeSlot}</div></div>`;
+            if (r.swapWith) html += `<div class="detail-item"><div class="detail-label">Cambio/Copertura con</div><div class="detail-value" style="color:var(--primary)">${esc(r.swapWith)}</div></div>`;
+            if (r.nightSwap && r.otherDate) html += `<div class="detail-item"><div class="detail-label">Cambio notte</div><div class="detail-value">Notte ${esc(formatDateIt(r.dateFrom))} di ${esc(r.name)} ↔ notte ${esc(formatDateIt(r.otherDate))} di ${esc(r.swapWith)}<div style="font-size:0.8rem;font-weight:600;color:#3730a3;margin-top:6px;line-height:1.45;">${esc(nightHowText(r))}</div></div></div>`;
+            if (r.timeSlot) html += `<div class="detail-item"><div class="detail-label">Fasce Orarie Scelte</div><div class="detail-value">${esc(r.timeSlot)}</div></div>`;
 
             const dFrom   = new Date(r.dateFrom).toLocaleDateString('it-IT');
             const dTo     = new Date(r.dateTo).toLocaleDateString('it-IT');
             const periodStr = (r.type === 'copertura_reperibilita' || dFrom === dTo) ? 'Il ' + dFrom : 'Dal ' + dFrom + ' al ' + dTo;
-            const urlTurni  = `https://centrale118rsm-code.github.io/Turni-Infermieri-2026/?date=${r.dateFrom}#${r.dateFrom}`;
+            const urlTurni  = `https://centrale118rsm-code.github.io/Turni-Infermieri-2026/?date=${encodeURIComponent(r.dateFrom || "")}#${encodeURIComponent(r.dateFrom || "")}`;
 
             html += `<div class="detail-item">
                         <div class="detail-label">Periodo</div>
@@ -2298,10 +2307,10 @@
                      </div>`;
 
             if (r.type !== 'copertura_reperibilita') {
-                html += `<div class="detail-item"><div class="detail-label">Giorni Effettivi</div><div class="detail-value">${r.effectiveDays}</div></div>`;
+                html += `<div class="detail-item"><div class="detail-label">Giorni Effettivi</div><div class="detail-value">${esc(r.effectiveDays)}</div></div>`;
             }
 
-            html += `<div class="detail-item"><div class="detail-label">Note</div><div class="detail-value" style="font-weight:400">${r.notes || "—"}</div></div>`;
+            html += `<div class="detail-item"><div class="detail-label">Note</div><div class="detail-value" style="font-weight:400">${esc(r.notes || "—")}</div></div>`;
 
             if (r.type === 'cambio_turno') {
                 html += `<div style="background:#eff6ff;padding:12px;border-radius:10px;border:1px solid #bfdbfe;margin-bottom:15px;">
