@@ -664,11 +664,17 @@
         // ============================================================
         const REP_MONTH_NUM = { "GENNAIO":1, "FEBBRAIO":2, "MARZO":3, "APRILE":4, "MAGGIO":5, "GIUGNO":6, "LUGLIO":7, "AGOSTO":8, "SETTEMBRE":9, "OTTOBRE":10, "NOVEMBRE":11, "DICEMBRE":12 };
         const REP_MONTH_NAME = ["", "Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-        const REP_YEAR = 2026;
+        // Anni letti (03/12/2026): non più solo il 2026 fisso, ma l'anno in corso e il successivo
+        // (a gennaio anche il precedente), così da dicembre si vedono già le date di gennaio.
+        // Le chiavi dei turni sono "anno_mese_giorno". infermieri.xlsx (fermo da ottobre) parte dal 2026.
+        const REP_TODAY_Y = new Date().getFullYear();
+        const REP_YEARS = (new Date().getMonth() === 0 ? [REP_TODAY_Y - 1] : []).concat([REP_TODAY_Y, REP_TODAY_Y + 1]);
+        const XLSX_FIRST_YEAR = 2026;
+        const repKey = (y, m, d) => y + "_" + m + "_" + d;
         let repDataLoaded = false;
         let repDataLoadPromise = null;
-        let SHIFT_MATRIX_R = {};           // "mNum_day" -> { NOMEINFERMIERE: "M"|"P"|"N"|"M/R"|... (grezzo dall'Excel) }
-        let REPERIBILITA_BY_NAME_R = {};   // "mNum_day_NOMEINFERMIERE" -> true se quel giorno è reperibile
+        let SHIFT_MATRIX_R = {};           // "anno_mese_giorno" -> { NOMEINFERMIERE: "M"|"P"|"N"|"M/R"|... (grezzo dall'Excel) }
+        let REPERIBILITA_BY_NAME_R = {};   // "anno_mese_giorno_NOMEINFERMIERE" -> true se quel giorno è reperibile
         let NURSE_NAMES_R = [];            // elenco nominativi, ricostruito ad ogni caricamento del file
         // Reperibilità a fasce (come autisti): il TITOLARE del turno che parte alle 13:00 del
         // giorno X. Dall'Excel (codice "/R") e, con precedenza, dal programma Turni Infermieri
@@ -713,8 +719,8 @@
 
         // Ritorna il codice turno (M/P/N/M-R/...) di un operatore in una data precisa, letto
         // dalla matrice caricata da Excel. "" se non trovato o dato non ancora caricato.
-        function getShiftCodeFor(operatorName, mNum, day) {
-            const dayData = SHIFT_MATRIX_R[mNum + "_" + day];
+        function getShiftCodeFor(operatorName, y, mNum, day) {
+            const dayData = SHIFT_MATRIX_R[repKey(y, mNum, day)];
             if (!dayData) return "";
             const nNorm = normalizeRepNameR(operatorName);
             for (const key in dayData) {
@@ -756,21 +762,28 @@
                 .filter(n => n.length > 2 && n !== "TEST" && n !== "COORDINATORE"))];
             if (!names.length) return false;
             const shiftMatrix = {}, reperibilita = {};
-            for (let m = 1; m <= 12; m++) {
-                const days = new Date(REP_YEAR, m, 0).getDate();
-                for (let d = 1; d <= days; d++) { const day = {}; names.forEach(n => day[n] = ""); shiftMatrix[m + "_" + d] = day; }
-            }
-            const months = await Promise.all(Array.from({ length: 12 }, (_, m) => getDoc(ref("turni_" + REP_YEAR + "-" + String(m + 1).padStart(2, "0"))).catch(() => null)));
-            months.forEach(snap => {
+            REP_YEARS.forEach(y => {
+                for (let m = 1; m <= 12; m++) {
+                    const days = new Date(y, m, 0).getDate();
+                    for (let d = 1; d <= days; d++) { const day = {}; names.forEach(n => day[n] = ""); shiftMatrix[repKey(y, m, d)] = day; }
+                }
+            });
+            const list = [];
+            REP_YEARS.forEach(y => { for (let m = 1; m <= 12; m++) list.push({ y, id: "turni_" + y + "-" + String(m).padStart(2, "0") }); });
+            const months = await Promise.all(list.map(x => getDoc(ref(x.id)).then(snap => ({ y: x.y, snap })).catch(() => null)));
+            months.forEach(x => {
+                const snap = x && x.snap;
                 if (!snap || !snap.exists()) return;
                 const cells = snap.data().cells || {};
                 Object.keys(cells).forEach(key => {
-                    const mm = key.match(/^(.+)__([A-Z]+)-(\d+)$/); if (!mm) return;   // con "@anno" = un altro anno
+                    // "@AAAA" in fondo = giorno di un altro anno salvato in questo documento
+                    const mm = key.match(/^(.+)__([A-Z]+)-(\d+)(?:@(\d{4}))?$/); if (!mm) return;
+                    const y = mm[4] ? parseInt(mm[4]) : x.y;
                     const mNum = REP_MONTH_NUM[mm[2]], day = parseInt(mm[3]), who = normalizeRepNameR(mm[1]);
-                    const row = shiftMatrix[mNum + "_" + day]; if (!row || !(who in row)) return;
+                    const row = shiftMatrix[repKey(y, mNum, day)]; if (!row || !(who in row)) return;
                     const v = String((cells[key] || {}).v || "").trim();
                     row[who] = v;
-                    if (isRepStrR(v)) reperibilita[mNum + "_" + day + "_" + who] = true;
+                    if (isRepStrR(v)) reperibilita[repKey(y, mNum, day) + "_" + who] = true;
                 });
             });
             NURSE_NAMES_R = names;
@@ -832,7 +845,7 @@
                     const shiftMatrix = {};
                     const reperibilita = {};
                     const excelTit = {};
-                    let prevMNum = 0;
+                    let prevMNum = 0, xlYear = XLSX_FIRST_YEAR;
 
                     for (let c = 2; c < rowGiorno.length; c++) {
                         const cellMese = rowMese ? rowMese[c] : null;
@@ -848,7 +861,7 @@
                         if (!dayVal || isNaN(dayVal) || dayVal === 0) continue;
                         const mNum = REP_MONTH_NUM[currentMonth];
                         if (!mNum) continue;
-                        if (mNum < prevMNum) break; // gennaio dell'anno dopo in fondo al file: non sovrascrive il 2026
+                        if (mNum < prevMNum) xlYear++; // gennaio dell'anno dopo in fondo al file: è dell'anno dopo
                         prevMNum = mNum;
 
                         const dayShifts = {};
@@ -857,11 +870,11 @@
                             const strVal = (v !== undefined && v !== null) ? v.toString().trim() : "";
                             dayShifts[nr.name] = strVal;
                             if (isRepStrR(strVal)) {
-                                reperibilita[mNum + "_" + dayVal + "_" + nr.name] = true;
-                                excelTit[REP_YEAR + "-" + String(mNum).padStart(2, "0") + "-" + String(dayVal).padStart(2, "0")] = nr.name;
+                                reperibilita[repKey(xlYear, mNum, dayVal) + "_" + nr.name] = true;
+                                excelTit[xlYear + "-" + String(mNum).padStart(2, "0") + "-" + String(dayVal).padStart(2, "0")] = nr.name;
                             }
                         });
-                        shiftMatrix[mNum + "_" + dayVal] = dayShifts;
+                        shiftMatrix[repKey(xlYear, mNum, dayVal)] = dayShifts;
                     }
 
                     NURSE_NAMES_R = nurseRows.map(n => n.name);
@@ -1629,9 +1642,9 @@
             let list = [];
             if (NIGHTS_LIVE) list = (NIGHTS_LIVE[n] || []).slice();
             else Object.keys(SHIFT_MATRIX_R).forEach(k => {
-                const [m, d] = k.split("_").map(Number);
-                const raw = String(getShiftCodeFor(name, m, d) || "").toUpperCase().replace(/\s+/g, "");
-                if (raw === "N" || raw.startsWith("N/")) list.push(REP_YEAR + "-" + pad2(m) + "-" + pad2(d));
+                const [y, m, d] = k.split("_").map(Number);
+                const raw = String(getShiftCodeFor(name, y, m, d) || "").toUpperCase().replace(/\s+/g, "");
+                if (raw === "N" || raw.startsWith("N/")) list.push(y + "-" + pad2(m) + "-" + pad2(d));
             });
             return [...new Set(list)].filter(x => x >= today).sort();
         }
@@ -1806,9 +1819,9 @@
 
                 const parts = dFrom.split("-");
                 if (parts.length === 3 && repDataLoaded) {
-                    const mNum = parseInt(parts[1]), day = parseInt(parts[2]);
-                    const myActual    = normalizeShiftCodeR(getShiftCodeFor(myName, mNum, day));
-                    const otherActual = normalizeShiftCodeR(getShiftCodeFor(otherName, mNum, day));
+                    const yNum = parseInt(parts[0]), mNum = parseInt(parts[1]), day = parseInt(parts[2]);
+                    const myActual    = normalizeShiftCodeR(getShiftCodeFor(myName, yNum, mNum, day));
+                    const otherActual = normalizeShiftCodeR(getShiftCodeFor(otherName, yNum, mNum, day));
                     const SHIFT_NAMES = { M: 'Mattina', P: 'Pomeriggio', N: 'Notte' };
                     const mismatches = [];
                     if (myActual && myActual !== myShift) {
