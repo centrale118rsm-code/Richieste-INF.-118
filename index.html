@@ -1993,14 +1993,17 @@
         // ============================================================
         // ADMIN
         // ============================================================
-        window.toggleAdmin = function() {
+        // Password admin = password del coordinatore (03/12/2026): qui solo l'impronta, mai la password.
+        const ADMIN_PW_H = '4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a';
+        const adminPwHash = async (pw) => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pw118|' + String(pw || '').trim().toLowerCase())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
+        window.toggleAdmin = async function() {
             if (window.isAdmin) {
                 window.isAdmin = false;
                 document.getElementById('adminIcon').style.color = "white";
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
-                if (pwd === "00") {
+                if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
                     document.getElementById('adminIcon').style.color = "#fde047";
                     alert("Accesso Admin effettuato.");
