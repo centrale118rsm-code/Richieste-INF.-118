@@ -731,9 +731,59 @@
         // Carica turni.xlsx dal programma Turni Infermieri 2026 e ricostruisce sia l'elenco
         // nominativi (NURSE_NAMES_R) sia SHIFT_MATRIX_R/REPERIBILITA_BY_NAME_R, usati per
         // popolare i menu a tendina, validare i Cambi Turno e mostrare le reperibilità reali.
+        // Da quando l'app infermieri fa i turni "solo dall'app" (dataSource = 'firebase'),
+        // infermieri.xlsx non si aggiorna più: elenco nominativi e turni si leggono dal
+        // calendario dell'app (infermieri26_config: "prova_settings" e un documento per mese
+        // "prova_turni_AAAA-MM"). I titolari di reperibilità arrivano già da REP_TURNI_FS_R.
+        // Se l'app è ancora in modalità Excel o Firebase non risponde, si legge il file come prima.
+        const INF_APP_NS = "prova_";   // i documenti che usa l'app infermieri ufficiale
+        async function loadTurniFromApp() {
+            try { await authReadyPromise; } catch (e) {}
+            const ref = name => doc(db, "infermieri26_config", INF_APP_NS + name);
+            const st = await getDoc(ref("settings"));
+            if (!st.exists() || st.data().dataSource !== 'firebase') return false;
+            const oc = st.data().operatorConfig || {}, removed = oc.removed || {};
+            const names = [...new Set((Array.isArray(oc.baseNames) ? oc.baseNames : [])
+                .concat((Array.isArray(oc.added) ? oc.added : []).map(o => o && o.name))
+                .filter(n => n && !removed[n])
+                .map(n => normalizeRepNameR(n))
+                .filter(n => n.length > 2 && n !== "TEST" && n !== "COORDINATORE"))];
+            if (!names.length) return false;
+            const shiftMatrix = {}, reperibilita = {};
+            for (let m = 1; m <= 12; m++) {
+                const days = new Date(REP_YEAR, m, 0).getDate();
+                for (let d = 1; d <= days; d++) { const day = {}; names.forEach(n => day[n] = ""); shiftMatrix[m + "_" + d] = day; }
+            }
+            const months = await Promise.all(Array.from({ length: 12 }, (_, m) => getDoc(ref("turni_" + REP_YEAR + "-" + String(m + 1).padStart(2, "0"))).catch(() => null)));
+            months.forEach(snap => {
+                if (!snap || !snap.exists()) return;
+                const cells = snap.data().cells || {};
+                Object.keys(cells).forEach(key => {
+                    const mm = key.match(/^(.+)__([A-Z]+)-(\d+)$/); if (!mm) return;   // con "@anno" = un altro anno
+                    const mNum = REP_MONTH_NUM[mm[2]], day = parseInt(mm[3]), who = normalizeRepNameR(mm[1]);
+                    const row = shiftMatrix[mNum + "_" + day]; if (!row || !(who in row)) return;
+                    const v = String((cells[key] || {}).v || "").trim();
+                    row[who] = v;
+                    if (isRepStrR(v)) reperibilita[mNum + "_" + day + "_" + who] = true;
+                });
+            });
+            NURSE_NAMES_R = names;
+            SHIFT_MATRIX_R = shiftMatrix;
+            REPERIBILITA_BY_NAME_R = reperibilita;
+            REP_EXCEL_TIT_R = {};
+            repDataLoaded = true;
+            populateNameSelects();
+            return true;
+        }
+
         async function loadReperibilitaData() {
             if (repDataLoadPromise) return repDataLoadPromise;
             repDataLoadPromise = (async () => {
+                try {
+                    if (await loadTurniFromApp()) return;
+                } catch (e) {
+                    console.warn("Turni dall'app infermieri non leggibili, uso infermieri.xlsx:", e);
+                }
                 try {
                     const resp = await fetch("https://centrale118rsm-code.github.io/Turni-Infermieri-2026/infermieri.xlsx?v=" + Date.now());
                     if (!resp.ok) throw new Error("File turni non raggiungibile");
