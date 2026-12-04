@@ -218,6 +218,25 @@
         .change-name-btn:hover { background: rgba(255,255,255,0.3); }
         @media (hover: hover) and (pointer: fine) { .change-name-btn { display: inline-flex; } }
     </style>
+    <style>
+        /* Saldi dell'operatore (03/12/2026, Mat): quanto resta di ferie e permessi */
+        #my-saldi { display:none; margin:12px 15px 2px; padding:14px 14px 12px; border-radius:16px; background:var(--bg-card,#fff); border:1px solid var(--border,#e2e8f0); box-shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.06); }
+        #my-saldi.show { display:block; }
+        #my-saldi .ms-h { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+        #my-saldi .ms-h .material-icons-round { width:32px; height:32px; border-radius:10px; background:rgba(37,99,235,.1); color:var(--primary,#2563eb); display:flex; align-items:center; justify-content:center; font-size:19px; }
+        #my-saldi .ms-h b { flex:1; font-size:.95rem; color:var(--text-main,#0f172a); }
+        #my-saldi .ms-h small { font-size:.7rem; color:var(--text-sec,#64748b); font-weight:600; }
+        #my-saldi .ms-g { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+        #my-saldi .ms-c { padding:10px 11px; border-radius:12px; background:var(--bg,#f3f5fa); }
+        #my-saldi .ms-c span { display:block; font-size:.72rem; font-weight:700; color:var(--text-sec,#64748b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #my-saldi .ms-c b { display:block; font-size:1.45rem; font-weight:900; color:var(--text-main,#0f172a); line-height:1.15; margin-top:2px; }
+        #my-saldi .ms-c b small { font-size:.72rem; font-weight:700; color:var(--text-sec,#64748b); margin-left:3px; }
+        #my-saldi .ms-bar { height:5px; border-radius:3px; background:rgba(100,116,139,.18); margin-top:7px; overflow:hidden; }
+        #my-saldi .ms-bar i { display:block; height:100%; border-radius:3px; background:#16a34a; }
+        #my-saldi .ms-c.low b { color:#d97706; } #my-saldi .ms-c.low .ms-bar i { background:#f59e0b; }
+        #my-saldi .ms-c.out b { color:#dc2626; } #my-saldi .ms-c.out .ms-bar i { background:#ef4444; }
+        #my-saldi .ms-f { margin-top:8px; font-size:.7rem; color:var(--text-sec,#64748b); line-height:1.35; }
+    </style>
 </head>
 <body>
 
@@ -270,6 +289,7 @@
         </div>
     </header>
 
+    <section id="my-saldi" aria-live="polite"></section>
     <main id="requests-container"></main>
 
     <button class="fab" id="mainFab" disabled onclick="window.openAddModal()">
@@ -360,6 +380,8 @@
                         <optgroup label="⏱️ PERMESSI E RECUPERI">
                             <option value="permesso_ore">Permesso straordinario fruibile a ore</option>
                             <option value="permesso">Permesso straordinario</option>
+                            <option value="permesso_notte">Permesso straordinario Notte</option>
+                            <option value="permesso_legge">Permesso legge (a ore)</option>
                             <option value="recupero_ore">Recupero Ore</option>
                         </optgroup>
                         
@@ -367,7 +389,6 @@
                             <option value="permesso_matrimonio">Permesso Matrimonio</option>
                             <option value="permesso_studio">Permesso Studio</option>
                             <option value="permesso_sportivo">Permesso Sportivo</option>
-                            <option value="permesso_notte">Permesso straordinario Notte</option>
                             <option value="permesso_lutto">Permesso Lutto</option>
                             <option value="aspettativa">Aspettativa</option>
                             <option value="permesso_sindacale">Permesso Sindacale</option>
@@ -1067,6 +1088,7 @@
             "permesso_studio":        "Permesso Studio",
             "permesso_sportivo":      "Permesso Sportivo",
             "permesso_notte":         "Permesso straordinario Notte",
+            "permesso_legge":         "Permesso legge",
             "permesso_lutto":         "Permesso Lutto",
             "aspettativa":            "Aspettativa",
             "permesso_sindacale":     "Permesso Sindacale"
@@ -1084,6 +1106,7 @@
             "permesso_studio":        "school",
             "permesso_sportivo":      "sports_soccer",
             "permesso_notte":         "nights_stay",
+            "permesso_legge":         "more_time",
             "permesso_lutto":         "church",
             "aspettativa":            "flight_takeoff",
             "permesso_sindacale":     "gavel"
@@ -1101,6 +1124,7 @@
             "permesso_studio":        "bg-permesso",
             "permesso_sportivo":      "bg-permesso",
             "permesso_notte":         "bg-permesso",
+            "permesso_legge":         "bg-permesso-ore",
             "permesso_lutto":         "bg-default",
             "aspettativa":            "bg-ferie",
             "permesso_sindacale":     "bg-permesso"
@@ -1110,7 +1134,7 @@
         const APPROVAL_TYPES = [
             'ferie', 'ferie_anno_prec', 'permesso_ore', 'permesso',
             'recupero_ore', 'permesso_matrimonio', 'permesso_studio',
-            'permesso_sportivo', 'permesso_notte', 'aspettativa', 'permesso_lutto',
+            'permesso_sportivo', 'permesso_notte', 'permesso_legge', 'aspettativa', 'permesso_lutto',
             'permesso_sindacale'
         ];
 
@@ -1133,20 +1157,34 @@
         let SALDI_R = null;
         authReadyPromise.then(() => onSnapshot(doc(db, "infermieri26_config", SALDI_DOC_ID), (snap) => {
             SALDI_R = snap.exists() ? snap.data() : null;
+            if (window.renderMySaldi) window.renderMySaldi();
             updateSaldoBox();
         }, (err) => console.warn("Saldi non disponibili:", err)));
         function saldoFor(name) {
             if (!SALDI_R || !SALDI_R.operatori || !name) return null;
             const n = normalizeRepNameR(name);
             const key = Object.keys(SALDI_R.operatori).find(k => normalizeRepNameR(k) === n || normalizeRepNameR(SALDI_R.operatori[k].name) === n);
-            return key ? SALDI_R.operatori[key] : null;
+            if (!key) return null;
+            // ore di permesso legge: pubblicate a parte (plOre) dal programma turni
+            const pl = SALDI_R.plOre && SALDI_R.plOre[key];
+            return pl ? Object.assign({}, SALDI_R.operatori[key], { pl }) : SALDI_R.operatori[key];
         }
-        // Quali contatori interessa ogni tipo di richiesta.
+        // Quali contatori interessa ogni tipo di richiesta. Il terzo valore 'h' = in ore o solo informativo
+        // (niente controllo sui giorni chiesti).
         function saldoKeysFor(type) {
-            if (type === 'ferie') return [['co', 'Congedo ordinario']];
+            if (type === 'ferie' || type === 'ferie_anno_prec') return [['co', 'Congedo ordinario']];
             if (type === 'permesso') return [['str', 'Permessi straordinari']];
+            if (type === 'permesso_ore') return [['str', 'Permessi straordinari (in giorni)', 'h']];
             if (type === 'permesso_notte') return [['pn', 'Permessi notte'], ['str', 'Permessi straordinari']];
+            if (type === 'permesso_legge') return [['pl', 'Permesso legge', 'h']];
             return [];
+        }
+        // Richieste dello stesso tipo ancora da inserire nei turni: non sono ancora nel saldo
+        function pendingSameKind(name, type) {
+            const n = normalizeRepNameR(name || ''), keys = saldoKeysFor(type).map(k => k[0]);
+            if (!n || !keys.length || typeof requests === 'undefined') return [];
+            return requests.filter(r => !r.obscured && !r.insertedInShifts && r.headNurseApproval !== 'no' && r.id !== window.editingId
+                && normalizeRepNameR(r.name) === n && saldoKeysFor(r.type).some(k => keys.includes(k[0])));
         }
         function updateSaldoBox() {
             const box = document.getElementById('saldo-group'); if (!box) return;
@@ -1154,13 +1192,17 @@
             const name = document.getElementById('reqName').value || currentUser;
             const keys = saldoKeysFor(type), sal = saldoFor(name);
             if (!keys.length || !sal) { box.style.display = 'none'; return; }
-            const lines = keys.map(([k, label]) => {
-                const c = sal[k] || { used: 0, max: 0 }, left = c.max - c.used;
-                return `${label} ${SALDI_R.year || ''}: già usati o in calendario <b>${c.used}</b> su ${c.max} \u2014 ${left > 0 ? `restano <b>${left}</b>` : '<b style="color:#b91c1c">nessuno disponibile</b>'}`;
+            const lines = keys.filter(([k]) => sal[k]).map(([k, label, h]) => {
+                const c = sal[k] || { used: 0, max: 0 }, left = Math.round((c.max - c.used) * 100) / 100, u = k === 'pl' ? ' ore' : '';
+                return `${label} ${SALDI_R.year || ''}: già usati o in calendario <b>${c.used}${u}</b> su ${c.max}${u} \u2014 ${left > 0 ? `restano <b>${left}${u}</b>` : '<b style="color:#b91c1c">nessuno disponibile</b>'}`;
             });
+            if (!lines.length) { box.style.display = 'none'; return; }
             if (type === 'permesso_notte') lines.push('<span style="font-weight:500">Un permesso notte usa anche un permesso straordinario.</span>');
+            if (type === 'ferie_anno_prec') lines.push('<span style="font-weight:500">Il congedo dell\u2019anno precedente usa i giorni rimasti di quell\u2019anno.</span>');
+            const pend = pendingSameKind(name, type);
+            if (pend.length) lines.push(`<span style="font-weight:600;color:#92400e">Attenzione: hai gi\u00e0 ${pend.length} ${pend.length === 1 ? 'richiesta' : 'richieste'} di questo tipo non ancora ${pend.length === 1 ? 'inserita' : 'inserite'} nei turni (${pend.map(r => (LABELS[r.type] || r.type) + ' ' + String(r.dateFrom || '').split('-').reverse().join('/')).join(', ')}): non ${pend.length === 1 ? '\u00e8' : 'sono'} ancora nel conto qui sopra.</span>`);
             document.getElementById('saldo-text').innerHTML = lines.join('<br>');
-            const anyOut = keys.some(([k]) => (sal[k] || {}).max - (sal[k] || {}).used <= 0);
+            const anyOut = keys.some(([k]) => sal[k] && sal[k].max - sal[k].used <= 0);
             box.style.background = anyOut ? '#fef2f2' : '#ecfdf5'; box.style.borderColor = anyOut ? '#fecaca' : '#a7f3d0';
             document.getElementById('saldo-text').style.color = anyOut ? '#991b1b' : '#065f46';
             box.style.display = 'block';
@@ -1209,14 +1251,38 @@
         // Le cessioni di reperibilità entrano da sole nel programma turni: sono già "inserite"
         // (verdi, senza spunta). Resta la possibilità di modificarle o ritirarle.
         function isAutoRep(r) {
-            return !!r && r.type === 'copertura_reperibilita' && !r.obscured && (r.autoApplied === true || BIBBIA_CONFIG_R.autoSyncReperibilita !== false);
+            return !!r && r.type === 'copertura_reperibilita' && !r.obscured && !(r.needsAccept === true && !r.accepted) && (r.autoApplied === true || BIBBIA_CONFIG_R.autoSyncReperibilita !== false);
         }
 
         // Ricalcola e riscrive le cessioni di una richiesta "copertura_reperibilita".
+        // Cessione di reperibilità (03/12/2026): entra nei turni solo dopo che il collega che la
+        // prende ha accettato (tasti Accetto / Rifiuto nella sua riga). Le richieste vecchie, senza
+        // "needsAccept", restano come prima.
+        const repWaitsAccept = (r) => !!r && r.type === 'copertura_reperibilita' && !r.obscured && r.needsAccept === true && !r.accepted;
+        const repSameName = (a, b) => !!a && !!b && normalizeRepNameR(a) === normalizeRepNameR(b);
+        window.answerCessione = async function(id, ok) {
+            const r = (requests || []).find(x => x.id === id);
+            if (!r || !repWaitsAccept(r)) return;
+            if (!repSameName(currentUser, r.swapWith) && !window.isAdmin) { alert("Solo " + r.swapWith + " può rispondere a questa cessione."); return; }
+            const quando = (r.dateFrom || "").split("-").reverse().join("/") + (r.timeSlot ? " (" + r.timeSlot + ")" : "");
+            if (!confirm(ok ? "Prendi tu la reperibilità di " + r.name + " del " + quando + "?\n\nEntrerà in automatico nel programma turni." : "Rifiuti la reperibilità di " + r.name + " del " + quando + "?")) return;
+            try {
+                if (ok) {
+                    const upd = { accepted: true, acceptedBy: currentUser || "", acceptedAt: new Date().toISOString() };
+                    await updateDoc(doc(db, "richieste_infermieri", id), upd);
+                    if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) await syncReperibilitaOverrides(id, { ...r, ...upd });
+                } else {
+                    await updateDoc(doc(db, "richieste_infermieri", id), { refused: true, refusedBy: currentUser || "", refusedAt: new Date().toISOString(), obscured: true });
+                    await removeReperibilitaOverrides(id);
+                }
+            } catch (e) { console.error(e); alert("Non sono riuscito a salvare la risposta: riprova."); }
+        };
+
         async function syncReperibilitaOverrides(requestId, r) {
             await removeReperibilitaOverrides(requestId);
             if (r.type !== 'copertura_reperibilita') return;
             if (r.obscured) return;
+            if (r.needsAccept === true && !r.accepted) return; // aspetta l'ok del collega che la prende
             if (!r.swapWith || !r.timeSlot || !r.dateFrom) return;
             const cessioni = {};
             r.timeSlot.split(", ").map(s => s.trim()).filter(Boolean).forEach(slot => {
@@ -1253,9 +1319,35 @@
         // ============================================================
         // HEADER / LOGIN
         // ============================================================
+        // ── Saldi dell'operatore in cima alla pagina (03/12/2026, Mat) ──
+        // Entrando con il nome di un operatore si vede subito quanto resta di congedo ordinario,
+        // permessi straordinari, permessi notte e permesso legge (dati pubblicati dal programma turni).
+        // Per la Centrale / admin non si mostra (non è una persona con un saldo).
+        window.renderMySaldi = function () {
+            const box = document.getElementById('my-saldi'); if (!box) return;
+            const me = currentUser || '', mgr = window.isAdmin || /^centrale/i.test(me);
+            const S = SALDI_R, sal = (!mgr && me) ? saldoFor(me) : null;
+            if (!sal) { box.classList.remove('show'); return; }
+            const r2 = v => Math.round((Number(v) || 0) * 100) / 100, it = v => String(r2(v)).replace('.', ',');
+            const ROWS = [['co', 'Congedo ordinario', 'gg'], ['str', 'Permessi straordinari', 'gg'], ['pn', 'Permessi notte', 'gg'], ['pl', 'Permesso legge', 'ore']];
+            const cells = ROWS.filter(([k]) => sal[k] && Number(sal[k].max) > 0).map(([k, lbl, u]) => {
+                const max = Number(sal[k].max), left = r2(max - (Number(sal[k].used) || 0)), pct = Math.max(0, Math.min(100, left / max * 100));
+                const cls = left <= 0 ? 'out' : pct <= 25 ? 'low' : '';
+                return `<div class="ms-c ${cls}" title="Usati o già in calendario: ${it(sal[k].used)} su ${it(max)} ${u}"><span>${lbl}</span><b>${it(Math.max(0, left))}<small>/ ${it(max)} ${u}</small></b><div class="ms-bar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+            });
+            if (!cells.length) { box.classList.remove('show'); return; }
+            let when = '';
+            const at = S && (S.updatedAt || S.at); if (at) { const d = new Date(at); if (!isNaN(d)) when = 'aggiornati il ' + d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); }
+            box.innerHTML = `<div class="ms-h"><span class="material-icons-round">account_balance_wallet</span><b>Ti restano${S && S.year ? ' nel ' + esc(S.year) : ''}</b><small>${esc(when)}</small></div>
+                <div class="ms-g">${cells.join('')}</div>
+                <div class="ms-f">Contano anche le assenze già messe in calendario, non solo quelle fatte. Le richieste non ancora inserite nei turni non sono comprese.</div>`;
+            box.classList.add('show');
+        };
+
         function updateHeaderName(name) {
             document.getElementById('headerUserName').textContent = name;
             document.getElementById('loginStatusDisplay').style.display = 'block';
+            if (window.renderMySaldi) window.renderMySaldi();
         }
 
         // Il pulsante "+" resta disabilitato finché non sappiamo con certezza chi è
@@ -1352,11 +1444,12 @@
         // ============================================================
         // NOTE
         // ============================================================
-        onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
+        // revisione 2/12: si legge solo dopo l'accesso anonimo, se no al primo avvio su un telefono nuovo l'elenco restava vuoto
+        authReadyPromise.then(() => onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
             savedNotes = [];
             snapshot.forEach(d => { if (SAFE_ID.test(d.id)) savedNotes.push({ id: d.id, ...d.data() }); });
             window.renderNotes();
-        });
+        }));
 
         window.renderNotes = function() {
             const container = document.getElementById('notes-list');
@@ -1592,12 +1685,12 @@
         // ============================================================
         // SAVE REQUEST
         // ============================================================
-        onSnapshot(query(collection(db, "richieste_infermieri"), orderBy("timestamp", "desc")), (snapshot) => {
+        authReadyPromise.then(() => onSnapshot(query(collection(db, "richieste_infermieri"), orderBy("timestamp", "desc")), (snapshot) => {
             requests = [];
             snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
             window.renderRequests();
             tryOpenPendingDeepLink();
-        });
+        }));
 
         // ============================================================
         // CAMBIO NOTTE: la tua notte e una delle notti del collega, lette dal programma
@@ -1769,7 +1862,7 @@
                 const keys = saldoKeysFor(reqType), sal = saldoFor(document.getElementById('reqName').value || currentUser);
                 if (keys.length && sal && !window.editingId) {
                     const want = requestedDays(dFrom, dToRaw, document.getElementById('reqDays').value);
-                    const over = keys.map(([k, label]) => ({ label, left: (sal[k] || {}).max - (sal[k] || {}).used }))
+                    const over = keys.filter(([k, , h]) => !h && sal[k]).map(([k, label]) => ({ label, left: (sal[k] || {}).max - (sal[k] || {}).used }))
                         .filter(x => (reqType === 'permesso_notte' ? 1 : want) > x.left);
                     if (over.length && !confirm(over.map(x => `${x.label}: ne restano ${Math.max(0, x.left)}`).join("\n") + `\n\nStai chiedendo ${reqType === 'permesso_notte' ? 1 : want} ${want === 1 ? 'giorno' : 'giorni'}. Inviare comunque la richiesta?`)) return;
                 }
@@ -1855,6 +1948,7 @@
                 insertedInShifts:  false,
                 insertedAt:        null
             };
+            if (payload.type === 'copertura_reperibilita') { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega
             if (reqType === 'cambio_turno') {
                 payload.nightSwap = !!nightSwap;
                 payload.otherDate = nightSwap ? nightSwap.otherDate : null;
@@ -1962,6 +2056,11 @@
                 if (payload.type === 'copertura_reperibilita') payload.autoApplied = doSyncRep;
                 let requestId;
                 if (window.editingId) {
+                    const oldR = requests.find(x => x.id === window.editingId);
+                    if (oldR && payload.type === 'copertura_reperibilita' && ['name', 'swapWith', 'timeSlot', 'dateFrom'].every(k => (oldR[k] ?? null) === (payload[k] ?? null))) {
+                        // stessa cessione: l'ok del collega già dato resta valido (e le vecchie non lo chiedono)
+                        if (oldR.needsAccept === true) payload.accepted = !!oldR.accepted; else { delete payload.needsAccept; delete payload.accepted; }
+                    }
                     await updateDoc(doc(db, "richieste_infermieri", window.editingId), payload);
                     requestId = window.editingId;
                 } else {
@@ -2012,12 +2111,14 @@
         window.toggleAdmin = async function() {
             if (window.isAdmin) {
                 window.isAdmin = false;
+                if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
                 document.getElementById('adminIcon').style.color = "white";
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
                 if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
+                    if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
                     document.getElementById('adminIcon').style.color = "#fde047";
                     alert("Accesso Admin effettuato.");
                 } else if (pwd !== null) {
@@ -2203,6 +2304,9 @@
                 if (r.swapWith) periodDetails += ` ↔ ${esc(r.swapWith)}`;
 
                 const adminTag     = (r.obscured && (window.isAdmin || currentUser === 'Centrale 118')) ? `<span style="color:#ef4444;font-size:0.65rem;margin-right:4px;">[OSCURATA]</span>` : '';
+                const acceptHtml = repWaitsAccept(r) ? ((repSameName(currentUser, r.swapWith) || window.isAdmin)
+                    ? `<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn-quick-insert" style="background:#059669;color:#fff;border-color:#059669" onclick="event.stopPropagation(); window.answerCessione('${r.id}', true)">Accetto</button><button class="btn-quick-insert" style="background:#fff;color:#dc2626;border-color:#ef4444" onclick="event.stopPropagation(); window.answerCessione('${r.id}', false)">Rifiuto</button></span>`
+                    : `<span style="color:#d97706;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #f59e0b;">⏳ Attende l'ok di ${esc(r.swapWith)}</span>`) : '';
                 const insertButton = isAutoRep(r) ? `<span style="color:#059669;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:4px;font-size:0.65rem;border:1px solid #10b981;display:inline-flex;align-items:center;gap:3px;"><span class="material-icons-round" style="font-size:13px">bolt</span>Inserita in automatico</span>`
                     : (!r.obscured && window.isAdmin) ? `
                     <button class="btn-quick-insert ${r.insertedInShifts ? 'inserted' : ''}" onclick="event.stopPropagation(); window.toggleInserted('${r.id}', ${r.insertedInShifts})">
@@ -2221,9 +2325,9 @@
                             <div class="row-details">
                                 <span style="color:var(--text-sec);">Tipo:</span> <strong>${esc(getLabel(r.type))}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
                             </div>
-                            ${(!r.obscured && (caposalaBadge || insertButton)) ? `
+                            ${(!r.obscured && (acceptHtml || caposalaBadge || insertButton)) ? `
                             <div class="row-actions">
-                                <div>${caposalaBadge}</div>
+                                <div>${acceptHtml}${caposalaBadge}</div>
                                 <div>${insertButton}</div>
                             </div>` : ''}
                         </div>
