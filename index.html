@@ -25,52 +25,72 @@
 
         body { background-color: var(--bg); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 
-        /* --- HEADER --- */
+        /* --- INTESTAZIONE: una sola riga bassa + schede --- */
         header {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
-            padding: calc(env(safe-area-inset-top) + 20px) 20px 15px;
-            color: white; border-radius: 0 0 20px 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            position: sticky; top: 0; z-index: 100;
+            background: #ffffff; color: var(--text-main);
+            padding: env(safe-area-inset-top) 0 0; border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(15,23,42,0.04);
         }
-        .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-        .header-left { display: flex; align-items: center; gap: 12px; }
-        .header-right { display: flex; align-items: center; gap: 8px; }
-        .btn-back, .btn-icon {
-            background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2);
-            color: white; width: 36px; height: 36px; border-radius: 10px; display: flex;
-            align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(5px);
-            text-decoration: none; transition: 0.2s;
+        .hbar { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 8px; }
+        .hbtn {
+            width: 38px; height: 38px; border-radius: 10px; border: none; background: transparent;
+            color: #334155; display: flex; align-items: center; justify-content: center; cursor: pointer;
+            text-decoration: none; flex-shrink: 0;
         }
-        .btn-icon.notes-btn { color: #fde047; }
-        .btn-back:active, .btn-icon:active { transform: scale(0.92); }
-        .page-title { font-size: 1.2rem; font-weight: 900; letter-spacing: -0.5px; }
+        .hbtn:active { background: #f1f5f9; }
+        .hbtn.on { color: var(--primary); background: #eff6ff; }
+        .htitle { flex: 1; min-width: 0; line-height: 1.15; }
+        .htitle b { display: block; font-size: 1.05rem; font-weight: 900; letter-spacing: -0.3px; }
+        .htitle small { display: block; font-size: 0.72rem; font-weight: 700; color: var(--text-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+        .htitle small u { color: var(--primary); text-decoration: none; font-weight: 800; }
+        #adminBadge { display: none; margin-left: 6px; background: #fde047; color: #713f12; border-radius: 4px; padding: 1px 5px; font-size: 0.6rem; font-weight: 900; vertical-align: middle; }
+        body.is-admin #adminBadge { display: inline-block; }
 
-        /* --- SEARCH BAR --- */
-        .search-container { position: relative; width: 100%; transition: 0.3s; }
+        .search-container { position: relative; padding: 0 10px 8px; display: none; }
+        .search-container.open { display: block; }
         .search-container input {
-            width: 100%; padding: 10px 14px 10px 38px; border-radius: 10px;
-            border: none; background: rgba(255,255,255,0.2); color: white;
-            font-size: 0.9rem; font-weight: 500; backdrop-filter: blur(5px);
+            width: 100%; padding: 9px 12px 9px 36px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--bg); color: var(--text-main); font-size: 0.9rem; font-weight: 600;
         }
-        .search-container input::placeholder { color: rgba(255,255,255,0.7); }
-        .search-container input:focus { background: rgba(255,255,255,0.3); outline: none; }
-        .search-container .material-icons-round { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 20px; color: rgba(255,255,255,0.8); }
+        .search-container input:focus { border-color: var(--primary); background: #fff; }
+        .search-container .material-icons-round { position: absolute; left: 20px; top: 9px; font-size: 20px; color: var(--text-sec); }
 
-        /* --- MAIN TABS --- */
-        .main-tabs { display: flex; gap: 8px; margin-top: 12px; }
-        .main-tab { 
-            flex: 1; text-align: center; padding: 10px 8px; font-weight: 800; font-size: 0.75rem; text-transform: uppercase;
-            border-radius: 10px; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); 
-            cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 4px;
+        /* Schede: Da fare / Le mie / Tutte / Turni */
+        .tabs { display: flex; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab {
+            flex: 1; min-width: 0; padding: 10px 4px 9px; border: none; background: none; cursor: pointer;
+            font-weight: 800; font-size: 0.8rem; color: var(--text-sec); border-bottom: 3px solid transparent;
+            display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
         }
-        .main-tab.active { background: #fff; color: var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .tab .material-icons-round { font-size: 17px; }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab .count { background: #ef4444; color: #fff; border-radius: 999px; font-size: 0.65rem; padding: 1px 6px; font-weight: 900; }
+        .tab .count:empty { display: none; }
+
+        /* Menu ⋮ (guida, note, admin, copia) */
+        .hmenu-wrap { position: fixed; inset: 0; z-index: 1500; display: none; }
+        .hmenu-wrap.open { display: block; }
+        .hmenu {
+            position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 50px); width: 240px;
+            background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(15,23,42,0.2); border: 1px solid var(--border);
+            padding: 6px; display: flex; flex-direction: column;
+        }
+        .hmenu button {
+            display: flex; align-items: center; gap: 12px; padding: 11px 10px; border: none; background: none;
+            border-radius: 10px; font-weight: 700; font-size: 0.88rem; color: var(--text-main); cursor: pointer; text-align: left;
+        }
+        .hmenu button:active { background: #f1f5f9; }
+        .hmenu button .material-icons-round { color: var(--text-sec); font-size: 20px; }
 
         /* --- MAIN CONTENT (LISTA) --- */
-        #requests-container { padding: 10px 15px; flex: 1; overflow-y: auto; padding-bottom: 100px; display: block; }
+        #requests-container { padding: 6px 12px; flex: 1; overflow-y: auto; padding-bottom: 96px; display: block; }
         
         /* --- MAIN CONTENT (IFRAME TURNI) --- */
-                
-        .section-title { font-size: 0.8rem; font-weight: 900; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin: 15px 0 8px 5px; }
+        #turni-container { display: none; flex: 1; padding: 0; background: #fff; }
+        #turni-container iframe { width: 100%; height: 100%; min-height: calc(100vh - 100px); border: none; display: block; }
+        
+        .section-title { font-size: 0.72rem; font-weight: 900; color: var(--text-sec); text-transform: uppercase; letter-spacing: 0.8px; margin: 12px 0 6px 4px; }
         .month-group { margin-bottom: 16px; background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
         
         .month-header {
@@ -84,7 +104,7 @@
         
         /* RIGHE COMPATTE */
         .list-row {
-            padding: 10px 12px; border-bottom: 1px solid var(--border);
+            padding: 9px 10px; border-bottom: 1px solid var(--border);
             display: flex; align-items: center; gap: 10px; cursor: pointer;
             transition: background 0.2s; background-color: #ffffff;
         }
@@ -127,15 +147,14 @@
 
         /* --- FAB & MODAL --- */
         .fab {
-            position: fixed; bottom: 20px; right: 20px; width: 56px; height: 56px;
-            background: linear-gradient(135deg, #2563eb, #1e3a8a); color: white;
-            border-radius: 18px; display: flex; align-items: center; justify-content: center;
-            box-shadow: 0 8px 20px rgba(37,99,235,0.4); border: none; cursor: pointer; z-index: 90;
+            position: fixed; bottom: calc(env(safe-area-inset-bottom) + 16px); right: 16px; height: 52px; padding: 0 20px 0 14px;
+            background: var(--primary); color: white; gap: 6px; font-weight: 800; font-size: 0.9rem;
+            border-radius: 999px; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 20px rgba(37,99,235,0.35); border: none; cursor: pointer; z-index: 90;
             transition: transform 0.2s;
         }
-        .fab:active { transform: scale(0.9); }
-        .fab:disabled { opacity: 0.5; pointer-events: none; }
-        .fab .material-icons-round { font-size: 30px; }
+        .fab:active { transform: scale(0.95); }
+        .fab .material-icons-round { font-size: 26px; }
 
         .modal-overlay {
             position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
@@ -201,6 +220,38 @@
         .bg-cambio-rep { background: #fef3c7; color: #b45309; }
         .bg-cambio-turno { background: #fde68a; color: #92400e; }
         .bg-recupero { background: #f3e8ff; color: #7e22ce; }
+        .bg-cambio-riposo { background: #ccfbf1; color: #0f766e; }
+
+        /* --- TIPO DI RICHIESTA: schede per categoria + riquadri --- */
+        .cat-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
+        .cat-tabs::-webkit-scrollbar { display: none; }
+        .cat-tab {
+            flex: 1; padding: 8px 10px; border-radius: 999px; border: 1px solid var(--border); background: #fff;
+            font-weight: 800; font-size: 0.78rem; color: var(--text-sec); cursor: pointer; white-space: nowrap;
+        }
+        .cat-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .cat-tab[hidden] { display: none; }
+        .type-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .type-tile {
+            display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 12px;
+            border: 2px solid var(--border); background: #fff; cursor: pointer; text-align: left;
+            font-weight: 800; font-size: 0.78rem; color: var(--text-main); line-height: 1.15; min-height: 52px;
+        }
+        .type-tile .material-icons-round { font-size: 19px; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .type-tile.active { border-color: var(--primary); background: #eff6ff; }
+        .type-tile:active { transform: scale(0.97); }
+        .type-more-label { font-size: 0.72rem; font-weight: 700; color: var(--text-sec); margin: 8px 0 4px; }
+
+        /* --- STATO SULLA RIGA (in parole, oltre al colore) --- */
+        .status-chip { font-weight: 800; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; background: rgba(255,255,255,0.8); border: 1px solid; margin-right: 4px; display: inline-block; }
+        .st-wait { color: #b45309; border-color: #f59e0b; }
+        .st-ok { color: #059669; border-color: #10b981; }
+        .st-no { color: #dc2626; border-color: #ef4444; }
+        .riposo-box { background: #f0fdfa; padding: 12px; border-radius: 10px; border: 1px solid #99f6e4; }
+        .riposo-box label { color: #0f766e; }
+        .riposo-hint { color: #0f766e; font-size: 0.75rem; font-weight: 600; line-height: 1.4; margin-top: 8px; }
+        .riposo-preview { background: #fff; border: 1px dashed #5eead4; border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 0.8rem; font-weight: 600; line-height: 1.5; display: none; }
+        .user-switch { background: none; border: none; color: #93c5fd; font-size: 0.7rem; font-weight: 800; cursor: pointer; margin-left: 6px; text-decoration: underline; }
         .bg-default { background: #f1f5f9; color: #475569; }
 
         /* Stile Guida */
@@ -212,11 +263,96 @@
         /* Stile Optgroup */
         optgroup { font-weight: 800; font-style: normal; color: var(--primary); background-color: #f8fafc; }
         optgroup option { font-weight: 600; color: var(--text-main); background-color: #ffffff; padding: 5px; }
-        /* Cambia nome: solo da PC (mouse), non da telefono/tablet */
-        .change-name-btn { display: none; align-items: center; gap: 3px; margin-left: 8px; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.6); border-radius: 999px; background: rgba(255,255,255,0.15); color: #fff; font-size: 0.7rem; font-weight: 800; cursor: pointer; vertical-align: middle; }
-        .change-name-btn .material-icons-round { font-size: 14px; }
-        .change-name-btn:hover { background: rgba(255,255,255,0.3); }
-        @media (hover: hover) and (pointer: fine) { .change-name-btn { display: inline-flex; } }
+
+        /* ═══════════ STILE MODERNO (sovrascrive le regole sopra) ═══════════ */
+        :root { --primary: #2563eb; --bg: #f3f5fa; --border: #e5e9f2; --shadow: 0 1px 2px rgba(15,23,42,0.04), 0 6px 18px rgba(15,23,42,0.06); }
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%); color: #fff;
+            border-bottom: none; border-radius: 0 0 22px 22px; box-shadow: 0 6px 20px rgba(30,58,138,0.25);
+        }
+        .hbar { height: 58px; padding: 0 10px; }
+        .hbtn { color: #fff; background: rgba(255,255,255,0.12); width: 36px; height: 36px; }
+        .hbtn:active, .hbtn.on { background: rgba(255,255,255,0.28); color: #fff; }
+        .htitle b { color: #fff; font-size: 1.05rem; }
+        .htitle small { color: rgba(255,255,255,0.75); }
+        .htitle small span { color: #fde047; font-weight: 900; text-transform: uppercase; }
+        .htitle small u { color: #93c5fd; }
+        .search-container { padding: 0 12px 12px; }
+        .search-container input { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.2); color: #fff; }
+        .search-container input::placeholder { color: rgba(255,255,255,0.7); }
+        .search-container input:focus { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.45); }
+        .search-container .material-icons-round { color: rgba(255,255,255,0.8); left: 22px; }
+        #btnTabTurni.active { background: #fff; color: var(--primary); }
+
+        /* Pulsanti rapidi */
+        .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 12px 4px; }
+        .pad {
+            display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 12px; border-radius: 16px;
+            border: none; cursor: pointer; text-align: left; box-shadow: var(--shadow); background: #fff; color: var(--text-main);
+            transition: transform 0.15s;
+        }
+        .pad:active { transform: scale(0.97); }
+        .pad[hidden] { display: none; }
+        .pad b { font-size: 0.84rem; font-weight: 800; line-height: 1.15; }
+        .pad .material-icons-round { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; color: #fff; }
+        .pad-rep .material-icons-round { background: linear-gradient(135deg, #6366f1, #4338ca); }
+        .pad-turno .material-icons-round { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .pad-riposo .material-icons-round { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+        .pad-ferie .material-icons-round { background: linear-gradient(135deg, #fb923c, #ea580c); }
+        .pad-altro .material-icons-round { background: #e2e8f0; color: #334155; }
+        .pad-altro { background: #f8fafc; box-shadow: none; border: 1px dashed #cbd5e1; min-height: 44px; justify-content: center; }
+        .pad-altro .material-icons-round { width: 28px; height: 28px; font-size: 18px; }
+
+        /* Lista */
+        #requests-container { padding: 4px 12px 100px; }
+        .list-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 8px; }
+        .list-head .section-title { margin: 0; color: var(--text-main); font-size: 0.8rem; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px; }
+        .sec-count { background: #f59e0b; color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 0.7rem; font-weight: 900; letter-spacing: 0; }
+        .sec-count.green { background: #22c55e; }
+        .mine-toggle { display: flex; align-items: center; gap: 4px; border: none; background: none; color: var(--text-sec); font-weight: 800; font-size: 0.75rem; cursor: pointer; }
+        .mine-toggle .material-icons-round { font-size: 18px; }
+        .mine-toggle.on { color: var(--primary); }
+        .cards { display: flex; flex-direction: column; gap: 8px; }
+        .list-row {
+            border: none; border-radius: 14px; box-shadow: var(--shadow); padding: 11px 12px; background: #fff;
+            border-left: 5px solid #cbd5e1;
+        }
+        .row-pending { animation: none; background: #fffbeb !important; border-left-color: #f59e0b; }
+        .row-confirmed { background: #f0fdf4 !important; border-left-color: #22c55e !important; border-top: none !important; border-right: none !important; border-bottom: none !important; }
+        .row-rejected { background: #fef2f2 !important; border-left-color: #ef4444; }
+        .row-obscured { border-left-color: #94a3b8; }
+        .row-icon { width: 36px; height: 36px; border-radius: 11px; }
+        .row-details { color: var(--text-sec); }
+        .row-details strong { color: var(--text-main); }
+        .hist-toggle {
+            width: 100%; display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; padding: 12px 14px;
+            border: none; border-radius: 14px; background: #fff; box-shadow: var(--shadow); cursor: pointer;
+            font-weight: 800; font-size: 0.85rem; color: var(--text-main);
+        }
+        .hist-toggle > span:nth-child(2) { flex: 1; text-align: left; }
+        .hist-toggle .material-icons-round { color: #22c55e; transition: transform 0.2s; transform: rotate(-90deg); }
+        .hist-toggle.open .material-icons-round { transform: rotate(0deg); }
+        .month-group { background: none; border: none; box-shadow: none; margin-bottom: 10px; overflow: visible; }
+        .month-header { background: none; border: none; padding: 8px 4px; font-size: 0.72rem; }
+        .empty-state { padding: 18px 10px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); }
+        .empty-state .material-icons-round { color: #22c55e; opacity: 0.8; font-size: 32px; }
+        .empty-state h3 { font-size: 0.9rem; }
+
+        .days-hint { font-size: 0.72rem; color: #0f766e; font-weight: 700; margin-top: 4px; }
+
+        /* Finestre */
+        .modal-content { border-radius: 24px 24px 0 0; }
+        .form-control { border-radius: 12px; }
+        .btn-submit { border-radius: 14px; }
+            /* orario permesso a ore */
+        .hours-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .hours-row small { display:block; font-size:.72rem; color:var(--text-sec); font-weight:600; margin-bottom:3px; }
+        /* fasce di reperibilità: caselle allineate, nello stile del modulo */
+        #time-slot-group .checkbox-wrapper { display:flex; align-items:center; gap:10px; padding:8px 10px; background:#fff; border:1px solid #c7d2fe; border-radius:10px; font-weight:600; color:#312e81; cursor:pointer; margin:0; }
+        #time-slot-group .checkbox-wrapper:has(input:checked) { background:#eef2ff; border-color:#6366f1; }
+        #time-slot-group .checkbox-wrapper input { width:20px; height:20px; margin:0; accent-color:#4f46e5; flex:none; }
+        #time-slot-group > .checkbox-wrapper { border-bottom:1px solid #c7d2fe !important; padding-bottom:8px !important; margin-bottom:6px !important; }
+        .fab:disabled { opacity: 0.5; pointer-events: none; }
     </style>
     <style>
         /* Saldi dell'operatore (03/12/2026, Mat): quanto resta di ferie e permessi */
@@ -256,44 +392,52 @@
     </script>
 
     <header>
-        <div class="header-top">
-            <div class="header-left">
-                <a href="infermieri.html" class="btn-back" onclick="return goBackToTurni(event)"><span class="material-icons-round">arrow_back</span></a>
-                <div style="display: flex; flex-direction: column;">
-                    <div class="page-title">Gestione Richieste</div>
-                    <div id="loginStatusDisplay" style="display:none; font-size: 0.8rem; font-weight: 800; color: #fde047; margin-top: 2px;">
-                        LOGGATO COME: <span id="headerUserName" style="color: #ffffff; font-size: 0.95rem; font-weight: 900; text-transform: uppercase;"></span>
-                        <button type="button" class="change-name-btn" onclick="window.openChangeName()" title="Cambia il nome con cui fai le richieste"><span class="material-icons-round">swap_horiz</span>CAMBIA</button>
-                    </div>
-                </div>
+        <div class="hbar">
+            <a href="https://centrale118rsm-code.github.io/Turni-Infermieri-2026/" target="_top" class="hbtn btn-back" title="Torna ai turni" onclick="return goBackToTurni(event)"><span class="material-icons-round">arrow_back</span></a>
+            <div class="htitle">
+                <b>Gestione Richieste<span id="adminBadge">ADMIN</span></b>
+                <small id="loginStatusDisplay" onclick="window.openChangeName()" title="Cambia nome" style="display:none;"><span id="headerUserName"></span> · <u>cambia</u></small>
             </div>
-            <div class="header-right">
-                <button class="btn-icon" onclick="window.openModal('guide-modal')" title="Manuale">
-                    <span class="material-icons-round">menu_book</span>
-                </button>
-                <button class="btn-icon notes-btn" onclick="window.openModal('notes-modal')" title="Note e Suggerimenti">
-                    <span class="material-icons-round">lightbulb</span>
-                </button>
-                <button class="btn-icon" onclick="window.toggleAdmin()" title="Accesso Admin" id="adminBtn">
-                    <span class="material-icons-round" id="adminIcon">admin_panel_settings</span>
-                </button>
-                <button class="btn-icon" onclick="window.downloadJSON()" title="Scarica Backup JSON">
-                    <span class="material-icons-round">download</span>
-                </button>
-            </div>
+            <button type="button" class="hbtn" id="btnSearch" onclick="window.toggleSearch()" title="Cerca"><span class="material-icons-round">search</span></button>
+            <button type="button" class="hbtn" id="btnTabTurni" onclick="window.switchTab(currentTabIsTurni() ? 'richieste' : 'turni')" title="Turni"><span class="material-icons-round">calendar_month</span></button>
+            <button type="button" class="hbtn" onclick="window.toggleHeaderMenu(true)" title="Altro"><span class="material-icons-round">more_vert</span></button>
         </div>
-        
         <div class="search-container" id="searchBox">
             <span class="material-icons-round">search</span>
-            <input type="text" id="searchInput" placeholder="Cerca nome o tipo..." onkeyup="window.renderRequests()">
+            <input type="search" id="searchInput" placeholder="Cerca nome, collega o tipo..." oninput="window.renderRequests()">
         </div>
     </header>
 
+    <!-- Menu ⋮ -->
+    <div class="hmenu-wrap" id="hmenu" onclick="window.toggleHeaderMenu(false)">
+        <div class="hmenu" onclick="event.stopPropagation()">
+            <button type="button" onclick="window.toggleHeaderMenu(false); window.openModal('guide-modal')"><span class="material-icons-round">menu_book</span>Guida</button>
+            <button type="button" onclick="window.toggleHeaderMenu(false); window.openModal('notes-modal')"><span class="material-icons-round" style="color:#eab308">lightbulb</span>Note e consigli</button>
+            <button type="button" onclick="window.toggleHeaderMenu(false); window.openChangeName()"><span class="material-icons-round">person</span>Cambia nome</button>
+            <button type="button" onclick="window.toggleHeaderMenu(false); window.toggleAdmin()"><span class="material-icons-round" id="adminIcon">admin_panel_settings</span><span id="adminMenuLabel">Accesso admin</span></button>
+            <button type="button" onclick="window.toggleHeaderMenu(false); window.downloadJSON()"><span class="material-icons-round">download</span>Scarica copia delle richieste</button>
+        </div>
+    </div>
+
     <section id="my-saldi" aria-live="polite"></section>
+
+    <!-- Pulsanti rapidi: le richieste più usate, a un tocco (aprono il modulo già impostato). -->
+    <section class="quick" id="quickPads">
+        <button type="button" class="pad pad-rep" data-type="copertura_reperibilita"><span class="material-icons-round">shield</span><b>Cessione reperibilità</b></button>
+        <button type="button" class="pad pad-turno" data-type="cambio_turno"><span class="material-icons-round">swap_horiz</span><b>Cambio turno</b></button>
+        <button type="button" class="pad pad-ferie" data-type="ferie"><span class="material-icons-round">beach_access</span><b>Congedo ordinario</b></button>
+        <button type="button" class="pad pad-altro" data-type=""><span class="material-icons-round">more_horiz</span><b>Altre richieste</b></button>
+    </section>
+
     <main id="requests-container"></main>
 
-    <button class="fab" id="mainFab" disabled onclick="window.openAddModal()">
-        <span class="material-icons-round">add</span>
+    <main id="turni-container">
+        <!-- Caricato solo quando si apre la scheda Turni -->
+        <iframe id="iframeTurni" data-src="https://centrale118rsm-code.github.io/Turni-Infermieri-2026/" title="Consultazione Turni"></iframe>
+    </main>
+
+    <button class="fab" id="mainFab" disabled onclick="window.openAddModal('')">
+        <span class="material-icons-round">add</span>Nuova
     </button>
 
     <!-- MODAL LOGIN -->
@@ -335,6 +479,10 @@
                    4. Clicca su <strong>INVIA RICHIESTA</strong>.</p>
             </details>
             <details>
+                <summary>Trovare le tue richieste</summary>
+                <p>In alto ci sono i pulsanti rapidi per le richieste più usate. Sotto, le richieste <strong>In attesa</strong> (con <strong>Solo le mie</strong> vedi anche quelle in cui sei tu il collega) e, chiuse sotto la freccia, quelle <strong>già inserite e concluse</strong>. Su ogni richiesta c'è scritto a che punto è (da approvare, da inserire, inserita). Per cambiare nome su questo telefono tocca <strong>cambia</strong> accanto al tuo nome in alto. La lente cerca, il calendario apre i turni, il menu ⋮ ha guida, note e accesso admin.</p>
+            </details>
+            <details>
                 <summary>Modificare una richiesta inviata</summary>
                 <p>Se hai commesso un errore o le tue necessità sono cambiate, clicca sulla tua richiesta dalla bacheca e premi il pulsante azzurro <strong>Modifica</strong>. 
                 <br><strong style="color:var(--primary);">Attenzione:</strong> Le richieste concluse (già inserite nei turni) possono essere modificate solo dall'amministratore.</p>
@@ -367,17 +515,26 @@
                 </div>
                 
                 <div class="form-group">
-                    <label>Tipo di Richiesta</label>
+                    <label>Cosa vuoi chiedere?</label>
+                    <!-- Riquadri dei tipi più usati, costruiti da soli dal menu qui sotto
+                         (che resta con tutti i tipi: si salva sempre quello). -->
+                    <div class="type-tiles" id="typeTiles"></div>
+                    <div class="type-more-label">oppure scegli fra tutti i tipi:</div>
                     <select id="reqType" class="form-control" required>
                         <option value="" disabled selected>Seleziona tipo...</option>
                         
                         <!-- ⚠️ I value corrispondono ESATTAMENTE alle chiavi in LABELS/ICONS/COLORS -->
-                        <optgroup label="🏖️ FERIE / CONGEDO">
+                        <optgroup label="🔄 CAMBI E COPERTURE" data-tab="Cambi">
+                            <option value="cambio_turno">Cambio Turno</option>
+                            <option value="copertura_reperibilita">Cessione reperibilità</option>
+                        </optgroup>
+
+                        <optgroup label="🏖️ FERIE / CONGEDO" data-tab="Ferie">
                             <option value="ferie">Congedo ordinario</option>
                             <option value="ferie_anno_prec">Congedo ordinario anno precedente</option>
                         </optgroup>
                         
-                        <optgroup label="⏱️ PERMESSI E RECUPERI">
+                        <optgroup label="⏱️ PERMESSI E RECUPERI" data-tab="Permessi">
                             <option value="permesso_ore">Permesso straordinario fruibile a ore</option>
                             <option value="permesso">Permesso straordinario</option>
                             <option value="permesso_notte">Permesso straordinario Notte</option>
@@ -385,18 +542,13 @@
                             <option value="recupero_ore">Recupero Ore</option>
                         </optgroup>
                         
-                        <optgroup label="⚖️ PERMESSI SPECIALI">
+                        <optgroup label="⚖️ PERMESSI SPECIALI" data-tab="Speciali">
                             <option value="permesso_matrimonio">Permesso Matrimonio</option>
                             <option value="permesso_studio">Permesso Studio</option>
                             <option value="permesso_sportivo">Permesso Sportivo</option>
                             <option value="permesso_lutto">Permesso Lutto</option>
                             <option value="aspettativa">Aspettativa</option>
                             <option value="permesso_sindacale">Permesso Sindacale</option>
-                        </optgroup>
-                        
-                        <optgroup label="🔄 CAMBI E COPERTURE">
-                            <option value="copertura_reperibilita">Cessione reperibilità</option>
-                            <option value="cambio_turno">Cambio Turno</option>
                         </optgroup>
                     </select>
                 </div>
@@ -1501,6 +1653,60 @@
         };
 
         // ============================================================
+        // SCHEDE (Richieste / Turni), RICERCA E MENU ⋮ — come il portale autisti
+        // ============================================================
+        let currentTab = 'richieste';
+        window.currentTabIsTurni = () => currentTab === 'turni';
+        window.switchTab = function(tabName) {
+            const isRichieste = tabName === 'richieste';
+            currentTab = tabName;
+            document.getElementById('requests-container').style.display = isRichieste ? 'block' : 'none';
+            if (!isRichieste) document.getElementById('searchBox').classList.remove('open');
+            document.getElementById('btnSearch').style.visibility = isRichieste ? '' : 'hidden';
+            const fr = document.getElementById('iframeTurni');
+            if (!isRichieste && fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.dataset.src);
+            document.getElementById('mainFab').style.display = isRichieste ? 'flex' : 'none';
+            document.getElementById('quickPads').style.display = isRichieste ? '' : 'none';
+            document.getElementById('my-saldi').style.display = isRichieste ? '' : 'none';
+            document.getElementById('turni-container').style.display = isRichieste ? 'none' : 'block';
+            document.getElementById('btnTabTurni').classList.toggle('active', !isRichieste);
+            if (window.renderRequests) window.renderRequests();
+        };
+        // Ricerca: si apre dalla lente, così di solito non occupa spazio.
+        window.toggleSearch = function() {
+            const box = document.getElementById('searchBox'), inp = document.getElementById('searchInput');
+            const open = !box.classList.contains('open');
+            box.classList.toggle('open', open);
+            document.getElementById('btnSearch').classList.toggle('on', open);
+            if (open) inp.focus();
+            else if (inp.value) { inp.value = ''; window.renderRequests(); }
+        };
+        window.toggleHeaderMenu = function(open) {
+            document.getElementById('hmenu').classList.toggle('open', !!open);
+        };
+
+        // Riquadri dei tipi più usati, costruiti dal menu #reqType (che resta l'unica fonte).
+        const QUICK_TYPES = ['cambio_turno', 'copertura_reperibilita', 'ferie'];
+        const typeEnabled = (t) => { const o = document.querySelector('#reqType option[value="' + t + '"]'); return !!o && !o.disabled; };
+        function renderTypePicker() {
+            const sel = document.getElementById('reqType');
+            document.getElementById('typeTiles').innerHTML = QUICK_TYPES.filter(typeEnabled).map(t =>
+                `<button type="button" class="type-tile ${t === sel.value ? 'active' : ''}" data-type="${t}"><span class="material-icons-round ${getColor(t)}">${getIcon(t)}</span>${esc(getLabel(t))}</button>`).join('');
+            document.querySelectorAll('#quickPads .pad[data-type]').forEach(p => { if (p.dataset.type) p.hidden = !typeEnabled(p.dataset.type); });
+        }
+        document.getElementById('quickPads').addEventListener('click', (e) => {
+            const pad = e.target.closest('.pad'); if (!pad) return;
+            window.openAddModal(pad.dataset.type || '');
+        });
+        // (ascoltati sui contenitori: la finestra del modulo ferma i click verso la pagina)
+        document.getElementById('typeTiles').addEventListener('click', (e) => {
+            const tile = e.target.closest('.type-tile');
+            if (!tile) return;
+            const sel = document.getElementById('reqType');
+            sel.value = tile.dataset.type;
+            sel.dispatchEvent(new Event('change'));
+        });
+
         // ============================================================
         // FORM — logica tipo richiesta
         // ============================================================
@@ -1522,6 +1728,7 @@
             const cambioShiftsGroup = document.getElementById('cambio-shifts-group');
             const myShiftSel     = document.getElementById('reqMyShift');
             const otherShiftSel  = document.getElementById('reqOtherShift');
+            renderTypePicker();
 
             // reset
             swapGroup.style.display = 'none'; swapInput.required = false;
@@ -1580,7 +1787,7 @@
         // ============================================================
         // OPEN ADD / EDIT MODAL
         // ============================================================
-        window.openAddModal = function() {
+        window.openAddModal = function(presetType) {
             if (!currentUser) { alert("Attendi qualche istante, sto ancora verificando chi sei..."); return; }
             window.editingId = null;
             document.getElementById('modal-title-add').textContent = "Nuova Richiesta";
@@ -1595,6 +1802,7 @@
                 nameSelect.value = currentUser;
                 nameSelect.disabled = true;
             }
+            document.getElementById('reqType').value = (presetType && typeEnabled(presetType)) ? presetType : '';
             document.getElementById('reqType').dispatchEvent(new Event('change'));
             window.openModal('add-modal');
         };
@@ -1680,6 +1888,7 @@
                 const opts = Array.from(og.querySelectorAll('option'));
                 og.style.display = opts.every(o => o.disabled) ? 'none' : '';
             });
+            if (typeof renderTypePicker === 'function') try { renderTypePicker(); } catch (e) {}
         }
 
         // ============================================================
@@ -2112,14 +2321,17 @@
             if (window.isAdmin) {
                 window.isAdmin = false;
                 if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
-                document.getElementById('adminIcon').style.color = "white";
+                document.body.classList.remove('is-admin');
+                document.getElementById('adminMenuLabel').textContent = 'Accesso admin';
+                window.switchTab('richieste');
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
                 if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
                     if (window.renderMySaldi) setTimeout(window.renderMySaldi, 0);
-                    document.getElementById('adminIcon').style.color = "#fde047";
+                    document.body.classList.add('is-admin');
+                    document.getElementById('adminMenuLabel').textContent = 'Esci da admin';
                     alert("Accesso Admin effettuato.");
                 } else if (pwd !== null) {
                     alert("Password errata.");
@@ -2216,11 +2428,17 @@
             } catch(e) { console.error(e); }
         };
 
-        window.toggleMonth = function(id) {
+        // Ricorda quali mesi sono aperti: prima ogni aggiornamento della lista li richiudeva.
+        const monthOpenState = {};
+        // Storico (richieste verdi) chiuso all'apertura: si apre con la freccia.
+        let historyOpen = false;
+        window.toggleHistory = function() { historyOpen = !historyOpen; window.renderRequests(); };
+        window.toggleMonth = function(id, month) {
             const el   = document.getElementById(id);
             const icon = document.getElementById('icon_' + id);
+            if (month) monthOpenState[month] = el.style.display === 'none';
             if (el.style.display === 'none') {
-                el.style.display = 'block';
+                el.style.display = 'flex';
                 icon.textContent = 'expand_less';
             } else {
                 el.style.display = 'none';
@@ -2239,77 +2457,104 @@
         // ============================================================
         // RENDER LISTA
         // ============================================================
+        // Filtro della lista: tutte / le mie (anche quelle in cui sono il collega).
+        let listFilter = 'tutte';
+        try { listFilter = localStorage.getItem('118_req_filter_inf') || 'tutte'; } catch (e) {}
+        window.setListFilter = function(f) {
+            listFilter = f;
+            if (currentTab !== 'richieste') { window.switchTab('richieste'); }
+            try { localStorage.setItem('118_req_filter_inf', f); } catch (e) {}
+            window.renderRequests();
+        };
+        const isMine = (r) => {
+            const me = normalizeRepNameR(currentUser || '');
+            return !!me && (normalizeRepNameR(r.name) === me || normalizeRepNameR(r.swapWith || '') === me);
+        };
+        const isPending = (r) => {
+            if (r.obscured) return false;
+            if (r.headNurseApproval === 'no') return false;
+            if (r.insertedInShifts) return false;
+            if (isAutoRep(r)) return false;
+            return true;
+        };
+        function formatDateShort(iso) {
+            const p = String(iso || '').split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}` : (iso || '?');
+        }
+        // Periodo in breve per la riga della lista.
+        function periodText(r) {
+            if (r.nightSwap && r.otherDate) return `Notte ${formatDateIt(r.dateFrom)} ⇄ notte ${formatDateIt(r.otherDate)}`;
+            const dFrom = formatDateIt(r.dateFrom), dTo = formatDateIt(r.dateTo || r.dateFrom);
+            let t = dFrom === dTo ? dFrom : `${dFrom} - ${dTo}`;
+            if (r.type === 'copertura_reperibilita' && r.timeSlot) t += ` (${r.timeSlot})`;
+            return t;
+        }
+
         window.renderRequests = function() {
             const container = document.getElementById('requests-container');
-            const search    = document.getElementById('searchInput').value.toLowerCase();
+            const search    = document.getElementById('searchInput').value.toLowerCase().trim();
+            const isManager = window.isAdmin || currentUser === 'Centrale 118';
             container.innerHTML = "";
 
-            const filtered = requests.filter(r =>
-                r.name.toLowerCase().includes(search) ||
-                getLabel(r.type).toLowerCase().includes(search)
-            );
+            const onlyMine = listFilter === 'mie';
+            const filtered = requests.filter(r => {
+                if (onlyMine && !isMine(r)) return false;
+                if (!search) return true;
+                return String(r.name || '').toLowerCase().includes(search) ||
+                    String(r.swapWith || '').toLowerCase().includes(search) ||
+                    getLabel(r.type).toLowerCase().includes(search);
+            });
 
-            if (filtered.length === 0) {
-                container.innerHTML = `<div class="empty-state"><span class="material-icons-round">list_alt</span><h3>Nessuna richiesta</h3></div>`;
-                return;
-            }
-
-            const isPending = (r) => {
-                if (r.obscured) return false;
-                if (r.headNurseApproval === 'no') return false;
-                if (r.insertedInShifts) return false;
-                if (isAutoRep(r)) return false;
-                return true;
-            };
-
-            const pendingRequests = filtered.filter(isPending).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            const otherRequests   = filtered.filter(r => !isPending(r)).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            const byTime = (a, b) => new Date(b.timestamp) - new Date(a.timestamp);
+            const pendingRequests = filtered.filter(isPending).sort(byTime);
+            const otherRequests   = filtered.filter(r => !isPending(r)).sort(byTime);
 
             const generateRow = (r) => {
-                const dFrom    = new Date(r.dateFrom).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
-                const dTo      = new Date(r.dateTo).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
-                const dateStr  = dFrom === dTo ? dFrom : `${dFrom} - ${dTo}`;
-                const sendDate = new Date(r.timestamp).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                const sendDate = r.timestamp ? new Date(r.timestamp).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 
                 // Oscurata — vista utente normale
-                if (r.obscured && !window.isAdmin && currentUser !== 'Centrale 118') {
+                if (r.obscured && !isManager) {
                     return `
                         <div class="list-row row-obscured" onclick="window.openDetailModal('${r.id}')">
                             <div class="row-icon bg-default"><span class="material-icons-round" style="font-size:18px">visibility_off</span></div>
                             <div class="row-content">
                                 <div class="row-header">
                                     <div class="row-title">${esc(r.name)}</div>
-                                    <div class="row-date-sent">Richiesta del: ${sendDate}</div>
+                                    <div class="row-date-sent">Inviata il ${sendDate}</div>
                                 </div>
                                 <div class="row-details" style="color: #ef4444; font-weight: 700;">Richiesta Ritirata / Oscurata</div>
                             </div>
                         </div>`;
                 }
 
-                let rowClass = r.obscured ? "row-obscured"
+                const auto = isAutoRep(r);
+                const rowClass = r.obscured ? "row-obscured"
                     : r.headNurseApproval === 'no' ? "row-rejected"
-                    : (r.insertedInShifts || isAutoRep(r)) ? "row-confirmed"
+                    : (r.insertedInShifts || auto) ? "row-confirmed"
                     : "row-pending";
 
-                let caposalaBadge = '';
-                if (APPROVAL_TYPES.includes(r.type) && !r.obscured) {
-                    if (r.headNurseApproval === 'si')    caposalaBadge = `<span style="color:#059669;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #10b981;">✓ Approvata</span>`;
-                    else if (r.headNurseApproval === 'no') caposalaBadge = `<span style="color:#dc2626;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #ef4444;">✗ Rifiutata</span>`;
-                    else caposalaBadge = `<span style="color:#d97706;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #f59e0b;">⏳ Attesa</span>`;
+                // Stato scritto in parole (oltre al colore della riga).
+                let chips = '';
+                if (!r.obscured) {
+                    if (APPROVAL_TYPES.includes(r.type)) {
+                        if (r.headNurseApproval === 'si')      chips += `<span class="status-chip st-ok">✓ Approvata</span>`;
+                        else if (r.headNurseApproval === 'no') chips += `<span class="status-chip st-no">✗ Non approvata</span>`;
+                        else                                   chips += `<span class="status-chip st-wait">⏳ Da approvare</span>`;
+                    }
+                    if (auto) chips += `<span class="status-chip st-ok">✓ Inserita in automatico</span>`;
+                    else if (r.insertedInShifts) chips += `<span class="status-chip st-ok">✓ Inserita nei turni</span>`;
+                    else if (r.headNurseApproval !== 'no' && !repWaitsAccept(r)) chips += `<span class="status-chip st-wait">⏳ Da inserire nei turni</span>`;
                 }
 
-                let periodDetails = dateStr;
-                if (r.type === 'copertura_reperibilita' && r.timeSlot) periodDetails += ` (${esc(r.timeSlot)})`;
-                if (r.nightSwap && r.otherDate) periodDetails = `Notte ${esc(formatDateIt(r.dateFrom))} ↔ notte ${esc(formatDateIt(r.otherDate))}`;
-                if (r.swapWith) periodDetails += ` ↔ ${esc(r.swapWith)}`;
+                let periodDetails = esc(periodText(r));
+                if (r.swapWith) periodDetails += ` · con ${esc(r.swapWith)}`;
 
-                const adminTag     = (r.obscured && (window.isAdmin || currentUser === 'Centrale 118')) ? `<span style="color:#ef4444;font-size:0.65rem;margin-right:4px;">[OSCURATA]</span>` : '';
+                const adminTag     = (r.obscured && isManager) ? `<span style="color:#ef4444;font-size:0.65rem;margin-right:4px;">[OSCURATA]</span>` : '';
                 const acceptHtml = repWaitsAccept(r) ? ((repSameName(currentUser, r.swapWith) || window.isAdmin)
                     ? `<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn-quick-insert" style="background:#059669;color:#fff;border-color:#059669" onclick="event.stopPropagation(); window.answerCessione('${r.id}', true)">Accetto</button><button class="btn-quick-insert" style="background:#fff;color:#dc2626;border-color:#ef4444" onclick="event.stopPropagation(); window.answerCessione('${r.id}', false)">Rifiuto</button></span>`
                     : `<span style="color:#d97706;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #f59e0b;">⏳ Attende l'ok di ${esc(r.swapWith)}</span>`) : '';
-                const insertButton = isAutoRep(r) ? `<span style="color:#059669;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:4px;font-size:0.65rem;border:1px solid #10b981;display:inline-flex;align-items:center;gap:3px;"><span class="material-icons-round" style="font-size:13px">bolt</span>Inserita in automatico</span>`
-                    : (!r.obscured && window.isAdmin) ? `
-                    <button class="btn-quick-insert ${r.insertedInShifts ? 'inserted' : ''}" onclick="event.stopPropagation(); window.toggleInserted('${r.id}', ${r.insertedInShifts})">
+                const insertButton = (!r.obscured && !auto && window.isAdmin) ? `
+                    <button class="btn-quick-insert ${r.insertedInShifts ? 'inserted' : ''}" onclick="event.stopPropagation(); window.toggleInserted('${r.id}', ${!!r.insertedInShifts})">
                         <span class="material-icons-round" style="font-size:14px">${r.insertedInShifts ? 'check_circle' : 'radio_button_unchecked'}</span>
                         ${r.insertedInShifts ? 'Inserito' : 'Segna inserito'}
                     </button>` : '';
@@ -2320,59 +2565,63 @@
                         <div class="row-content">
                             <div class="row-header">
                                 <div class="row-title">${adminTag}${esc(r.name)}</div>
-                                <div class="row-date-sent">Richiesta del: ${sendDate}</div>
+                                <div class="row-date-sent">Inviata il ${sendDate}</div>
                             </div>
                             <div class="row-details">
-                                <span style="color:var(--text-sec);">Tipo:</span> <strong>${esc(getLabel(r.type))}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
+                                <strong>${esc(getLabel(r.type))}</strong> • <span style="color:var(--primary);font-weight:600;">${periodDetails}</span>
                             </div>
-                            ${(!r.obscured && (acceptHtml || caposalaBadge || insertButton)) ? `
+                            ${(!r.obscured && (acceptHtml || chips || insertButton)) ? `
                             <div class="row-actions">
-                                <div>${acceptHtml}${caposalaBadge}</div>
+                                <div>${acceptHtml}${chips}</div>
                                 <div>${insertButton}</div>
                             </div>` : ''}
                         </div>
                     </div>`;
             };
 
-            if (pendingRequests.length > 0) {
-                container.innerHTML += `<div class="section-title" style="color:#ef4444;">In Attesa d'Azione</div><div class="month-group" style="border: 2px solid #fee2e2;">${pendingRequests.map(generateRow).join('')}</div>`;
-            }
+            // Interruttore "Solo le mie" (anche quelle in cui sono il collega).
+            let html = `<div class="list-head">
+                    <div class="section-title">In attesa <span class="sec-count">${pendingRequests.length}</span></div>
+                    <button type="button" class="mine-toggle ${onlyMine ? 'on' : ''}" onclick="window.setListFilter('${onlyMine ? 'tutte' : 'mie'}')">
+                        <span class="material-icons-round">${onlyMine ? 'check_box' : 'check_box_outline_blank'}</span>Solo le mie</button>
+                </div>`;
+            // Gialle (da gestire): sempre in vista.
+            html += pendingRequests.length
+                ? `<div class="cards">${pendingRequests.map(generateRow).join('')}</div>`
+                : `<div class="empty-state"><span class="material-icons-round">task_alt</span><h3>${onlyMine && !currentUser ? 'Scegli prima il tuo nome' : 'Niente in attesa'}</h3></div>`;
 
+            // Verdi (inserite, concluse, rifiutate, ritirate): chiuse sotto una freccia.
             if (otherRequests.length > 0) {
-                container.innerHTML += `<hr style="border:none;border-top:2px solid #0f172a;margin:25px 5px 15px 5px;">`;
-
-                const groups    = {};
-                const groupKeys = [];
-                otherRequests.forEach(r => {
-                    const m   = new Date(r.timestamp).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-                    const cap = m.charAt(0).toUpperCase() + m.slice(1);
-                    if (!groups[cap]) { groups[cap] = []; groupKeys.push(cap); }
-                    groups[cap].push(r);
-                });
-
-                const currentMonthName = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-                const capCurrent = currentMonthName.charAt(0).toUpperCase() + currentMonthName.slice(1);
-
-                groupKeys.forEach((month, idx) => {
-                    const isPast       = (month !== capCurrent);
-                    const displayStyle = isPast ? 'none' : 'block';
-                    const iconStr      = isPast ? 'expand_more' : 'expand_less';
-                    const containerId  = `month_group_${idx}`;
-
-                    container.innerHTML += `
+                const histOpen = historyOpen || !!search;
+                html += `<button type="button" class="hist-toggle ${histOpen ? 'open' : ''}" onclick="window.toggleHistory()">
+                        <span class="material-icons-round">expand_more</span>
+                        <span>Già inserite e concluse</span><span class="sec-count green">${otherRequests.length}</span>
+                    </button>`;
+                if (histOpen) {
+                    const groups = {}, groupKeys = [];
+                    otherRequests.forEach(r => {
+                        const m   = new Date(r.timestamp).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+                        const cap = m.charAt(0).toUpperCase() + m.slice(1);
+                        if (!groups[cap]) { groups[cap] = []; groupKeys.push(cap); }
+                        groups[cap].push(r);
+                    });
+                    groupKeys.forEach((month, idx) => {
+                        const open = (month in monthOpenState) ? monthOpenState[month] : (idx === 0 || !!search);
+                        const containerId = `month_group_${idx}`;
+                        html += `
                         <div class="month-group">
-                            <div class="month-header" onclick="window.toggleMonth('${containerId}')">
-                                <div style="display:flex;align-items:center;gap:6px;">
-                                    <span class="material-icons-round" style="font-size:16px">calendar_month</span> Inserite a: ${month}
-                                </div>
-                                <span class="material-icons-round" id="icon_${containerId}" style="font-size:20px;">${iconStr}</span>
+                            <div class="month-header" onclick="window.toggleMonth('${containerId}', '${month}')">
+                                <span>Inviate a ${month} · ${groups[month].length}</span>
+                                <span class="material-icons-round" id="icon_${containerId}" style="font-size:20px;">${open ? 'expand_less' : 'expand_more'}</span>
                             </div>
-                            <div id="${containerId}" style="display:${displayStyle};">
+                            <div id="${containerId}" class="cards" style="display:${open ? 'flex' : 'none'};">
                                 ${groups[month].map(generateRow).join('')}
                             </div>
                         </div>`;
-                });
+                    });
+                }
             }
+            container.innerHTML = html;
         };
 
         // ============================================================
