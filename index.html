@@ -2884,7 +2884,7 @@
         window.closeAddModal = function() { clearDraft(); window.closeModal('add-modal'); };
 
         // ── Bozza della richiesta che si sta scrivendo ──
-        const DRAFT_KEY = '118_bozza_richiesta';
+        const DRAFT_KEY = '118_bozza_' + location.pathname;   // una per portale (autisti, infermieri ed esempi stanno sullo stesso sito)
         const DRAFT_MAX_AGE = 24 * 3600 * 1000;
         let draftOffered = false;
         function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} hideDraftBar(); }
