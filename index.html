@@ -587,7 +587,7 @@
                     <div style="display:flex; gap:8px; align-items:flex-start;">
                         <span class="material-icons-round" style="color:#4338ca; font-size:18px; flex-shrink:0; margin-top:1px;">info</span>
                         <div style="color:#4338ca; font-size:0.8rem; font-weight:600; line-height:1.5;">
-                            Scegli la reperibilità che vuoi cedere, le fasce e a chi. Le fasce cedute compaiono nel programma turni appena il collega accetta (rosse per te, lampeggianti per chi le copre).
+                            Scegli la reperibilità che vuoi cedere, le fasce e a chi. Le fasce cedute entrano da sole nel programma turni appena invii, senza ok del collega (rosse per te, lampeggianti per chi le copre).
                         </div>
                     </div>
                 </div>
@@ -1818,7 +1818,8 @@
         // Cessione di reperibilità (03/12/2026): entra nei turni solo dopo che il collega che la
         // prende ha accettato (tasti Accetto / Rifiuto nella sua riga). Le richieste vecchie, senza
         // "needsAccept", restano come prima.
-        const repWaitsAccept = (r) => !!r && (r.type === 'copertura_reperibilita' || (r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove)) && !r.obscured && r.needsAccept === true && !r.accepted;
+        // 09/12/2026 (Mat): la cessione di reperibilità NON chiede più l'ok del collega, entra subito. L'ok resta solo per il cambio turno.
+        const repWaitsAccept = (r) => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && !r.obscured && r.needsAccept === true && !r.accepted;
         const repSameName = (a, b) => !!a && !!b && normalizeRepNameR(a) === normalizeRepNameR(b);
         window.answerCessione = async function(id, ok) {
             const r = (requests || []).find(x => x.id === id);
@@ -1849,7 +1850,7 @@
 
             if (r.type !== 'copertura_reperibilita') return;
             if (r.obscured) return; // richiesta ritirata -> nessun override attivo
-            if (r.needsAccept === true && !r.accepted) return; // aspetta l'ok del collega che la prende
+            // 09/12/2026: niente più attesa dell'ok del collega, la cessione entra subito
             if (!r.swapWith || !r.timeSlot || !r.dateFrom) return;
 
             const cessioni = {};
@@ -2439,8 +2440,23 @@
             snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
             window.renderRequests();
             tryOpenPendingDeepLink();
-            if (!(snapshot.metadata && snapshot.metadata.fromCache)) offerDraft();
+            if (!(snapshot.metadata && snapshot.metadata.fromCache)) { offerDraft(); autoAcceptCessioni(); }
         }));
+
+        // 09/12/2026 (Mat): le cessioni di reperibilità ancora in attesa dell'ok del collega (fatte prima
+        // di questa modifica) entrano da sole nei turni: si segnano accettate "in automatico" e si scrivono le fasce.
+        const autoAcceptDone = new Set();
+        async function autoAcceptCessioni() {
+            const pend = (requests || []).filter(r => r && r.type === 'copertura_reperibilita' && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured && !autoAcceptDone.has(r.id));
+            for (const r of pend) {
+                autoAcceptDone.add(r.id);
+                try {
+                    const upd = { accepted: true, acceptedBy: 'automatico', acceptedAt: new Date().toISOString() };
+                    await updateDoc(doc(db, REQ_COLL, r.id), upd);
+                    if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) await syncReperibilitaOverrides(r.id, { ...r, ...upd });
+                } catch (e) { console.error('Cessione in attesa non inserita:', r.id, e); }
+            }
+        }
 
         // ============================================================
         // RICHIESTE GIÀ ENTRATE DA SOLE NEI TURNI (verdi, senza "da inserire")
@@ -2741,7 +2757,7 @@
                 payload.nightSwapKind = nightSwap ? nightSwap.kind : null;
                 if (nightSwap) { payload.dateFrom = payload.dateTo = nightSwap.myDate; payload.effectiveDays = "N/A"; }
             }
-            if (payload.type === 'copertura_reperibilita' || (payload.type === 'cambio_turno' && payload.swapWith && !payload.shiftMove)) { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega (cambio turno dal 05/12/2026, Mat)
+            if (payload.type === 'cambio_turno' && payload.swapWith && !payload.shiftMove) { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega (cambio turno dal 05/12/2026, Mat)
 
             // ── Avvisi prima dell'invio (si può comunque proseguire) ──
             const warns = [...moveWarns];
@@ -2886,12 +2902,13 @@
                     // "inserita nei turni" anche quando date, persone e tipo non cambiavano.
                     const old = requests.find(x => x.id === window.editingId);
                     const KEYS = ['name', 'type', 'swapWith', 'timeSlot', 'myShift', 'otherShift', 'dateFrom', 'dateTo', 'restDateOther', 'hourFrom', 'hourTo', 'fullDay', 'effectiveDays', 'shiftMove', 'nightSwap', 'otherDate'];
+                    if (old && old.needsAccept === true && payload.type === 'copertura_reperibilita' && !old.accepted) { payload.accepted = true; payload.acceptedBy = 'automatico'; }   // 09/12/2026: cessione senza ok
                     if (old && KEYS.every(k => (old[k] ?? null) === (payload[k] ?? null))) {
                         payload.headNurseApproval = old.headNurseApproval || payload.headNurseApproval;
                         payload.insertedInShifts = !!old.insertedInShifts;
                         payload.insertedAt = old.insertedAt || null;
                         // stessa cessione: l'ok del collega già dato resta valido (e le vecchie non lo chiedono)
-                        if (old.needsAccept === true) payload.accepted = !!old.accepted; else { delete payload.needsAccept; delete payload.accepted; }
+                        if (old.needsAccept === true) payload.accepted = payload.type === 'copertura_reperibilita' ? true : !!old.accepted; else { delete payload.needsAccept; delete payload.accepted; }
                     }
                     await updateDoc(doc(db, REQ_COLL, window.editingId), payload);
                     requestId = window.editingId;
