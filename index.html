@@ -2447,12 +2447,16 @@
         // di questa modifica) entrano da sole nei turni: si segnano accettate "in automatico" e si scrivono le fasce.
         const autoAcceptDone = new Set();
         async function autoAcceptCessioni() {
-            const pend = (requests || []).filter(r => r && r.type === 'copertura_reperibilita' && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured && !autoAcceptDone.has(r.id));
+            // 14/12/2026 (Mat): anche i cambi turno ancora in attesa, solo da oggi in poi e se il coordinatore non li ha già messi a mano
+            const oggi = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+            const swapPend = r => r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && String(r.dateFrom || '') >= oggi && !(r.insertedInShifts === true && !r.autoInserted);
+            const pend = (requests || []).filter(r => r && (r.type === 'copertura_reperibilita' || swapPend(r)) && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured && !autoAcceptDone.has(r.id));
             for (const r of pend) {
                 autoAcceptDone.add(r.id);
                 try {
                     const upd = { accepted: true, acceptedBy: 'automatico', acceptedAt: new Date().toISOString() };
                     await updateDoc(doc(db, REQ_COLL, r.id), upd);
+                    if (r.type === 'cambio_turno') { if (!IS_INF) await syncTurnoOverride(r.id, { ...r, ...upd }); continue; }
                     if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) await syncReperibilitaOverrides(r.id, { ...r, ...upd });
                 } catch (e) { console.error('Cessione in attesa non inserita:', r.id, e); }
             }
@@ -2757,7 +2761,7 @@
                 payload.nightSwapKind = nightSwap ? nightSwap.kind : null;
                 if (nightSwap) { payload.dateFrom = payload.dateTo = nightSwap.myDate; payload.effectiveDays = "N/A"; }
             }
-            if (payload.type === 'cambio_turno' && payload.swapWith && !payload.shiftMove) { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega (cambio turno dal 05/12/2026, Mat)
+            // 14/12/2026 (Mat): il cambio turno NON chiede più l'ok del collega: i due si scambiano subito (come la cessione dal 09/12)
 
             // ── Avvisi prima dell'invio (si può comunque proseguire) ──
             const warns = [...moveWarns];
@@ -2857,6 +2861,8 @@
         }
         async function syncTurnoOverride(requestId, r) {
             if (r.needsAccept === true && !r.accepted) { await removeTurnoOverrides(requestId); return; }   // aspetta l'ok del collega
+            // già messo a mano nelle caselle dal coordinatore: niente scambio automatico, sennò si scambia due volte (14/12/2026)
+            if (r.insertedInShifts === true && !r.autoInserted) { await removeTurnoOverrides(requestId); return; }
             // passaggio mattina ⇄ pomeriggio senza collega: driverB vuoto, toShift = il turno nuovo
             if (r.type === 'cambio_turno' && r.shiftMove && !r.obscured && r.dateFrom && (r.otherShift === 'M' || r.otherShift === 'P')) {
                 await setDoc(doc(db, "turno_overrides", requestId), { driverA: r.name, driverB: '', fromShift: r.myShift || '', toShift: r.otherShift, requestId: requestId, kind: 'cambio_turno', date: r.dateFrom, updatedAt: new Date().toISOString() });
@@ -2902,13 +2908,13 @@
                     // "inserita nei turni" anche quando date, persone e tipo non cambiavano.
                     const old = requests.find(x => x.id === window.editingId);
                     const KEYS = ['name', 'type', 'swapWith', 'timeSlot', 'myShift', 'otherShift', 'dateFrom', 'dateTo', 'restDateOther', 'hourFrom', 'hourTo', 'fullDay', 'effectiveDays', 'shiftMove', 'nightSwap', 'otherDate'];
-                    if (old && old.needsAccept === true && payload.type === 'copertura_reperibilita' && !old.accepted) { payload.accepted = true; payload.acceptedBy = 'automatico'; }   // 09/12/2026: cessione senza ok
+                    if (old && old.needsAccept === true && (payload.type === 'copertura_reperibilita' || payload.type === 'cambio_turno') && !old.accepted) { payload.accepted = true; payload.acceptedBy = 'automatico'; }   // 09/12/2026 cessione, 14/12/2026 cambio turno: senza ok
                     if (old && KEYS.every(k => (old[k] ?? null) === (payload[k] ?? null))) {
                         payload.headNurseApproval = old.headNurseApproval || payload.headNurseApproval;
                         payload.insertedInShifts = !!old.insertedInShifts;
                         payload.insertedAt = old.insertedAt || null;
                         // stessa cessione: l'ok del collega già dato resta valido (e le vecchie non lo chiedono)
-                        if (old.needsAccept === true) payload.accepted = payload.type === 'copertura_reperibilita' ? true : !!old.accepted; else { delete payload.needsAccept; delete payload.accepted; }
+                        if (old.needsAccept === true) payload.accepted = (payload.type === 'copertura_reperibilita' || payload.type === 'cambio_turno') ? true : !!old.accepted; else { delete payload.needsAccept; delete payload.accepted; }
                     }
                     await updateDoc(doc(db, REQ_COLL, window.editingId), payload);
                     requestId = window.editingId;
