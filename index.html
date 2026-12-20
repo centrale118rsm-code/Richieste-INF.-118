@@ -3336,7 +3336,7 @@
                 html += `<div class="detail-item"><div class="detail-label">Cambio senza collega</div><div class="detail-value">${esc(r.name)}: ${SN[r.myShift] || esc(r.myShift || '?')} → ${SN[r.otherShift] || esc(r.otherShift || '?')}</div></div>`;
             } else if (r.type === 'cambio_turno' && !r.nightSwap && (r.myShift || r.otherShift)) {
                 const SN = { M: 'Mattina', P: 'Pomeriggio', N: 'Notte', R: 'Riposo' };
-                html += `<div class="detail-item"><div class="detail-label">Turni scambiati</div><div class="detail-value">${esc(r.name)}: ${SN[r.myShift] || esc(r.myShift || '?')} ⇄ ${esc(r.swapWith)}: ${SN[r.otherShift] || esc(r.otherShift || '?')}</div></div>`;
+                html += `<div class="detail-item"><div class="detail-label">Turni scambiati</div><div class="detail-value">${(() => { const a = SN[r.myShift] || esc(r.myShift || '?'), b = SN[r.otherShift] || esc(r.otherShift || '?'); /* 20/12/2026 (Mat): scritto per esteso chi passa da cosa a cosa */ return `<b>${esc(r.name)}</b> passa da <b>${a}</b> a <b>${b}</b><br><b>${esc(r.swapWith)}</b> passa da <b>${b}</b> a <b>${a}</b>`; })()}</div></div>`;
             }
             if (hasRiposo(r)) {
                 html += `<div class="detail-item"><div class="detail-label">Cosa cambia</div><div class="detail-value" style="font-weight:500;font-size:0.88rem;line-height:1.6;">${riposoPlanOf(r)}</div></div>`;
