@@ -990,11 +990,19 @@
             if (IS_INF) {
                 // elenco infermieri dalle impostazioni dell'app (nomi base + aggiunti - tolti)
                 const oc = st.data().operatorConfig || {}, removed = oc.removed || {};
+                // 20/12/2026 (Mat): chi nell'app è "non lavora più" o bloccato (Area admin › Accessi) sparisce anche da qui
+                const acc = (st.data().accountsProva || {}).inf || {};
+                const gone = new Set(Object.keys(acc).filter(n => acc[n] && (acc[n].left || acc[n].blocked)).map(n => normalizeRepNameR(n)));
                 const names = [...new Set((Array.isArray(oc.baseNames) ? oc.baseNames : [])
                     .concat((Array.isArray(oc.added) ? oc.added : []).map(o => o && o.name))
                     .filter(n => n && !removed[n])
                     .map(n => normalizeRepNameR(n))
-                    .filter(n => n.length > 2 && n !== "TEST" && n !== "COORDINATORE"))];
+                    .filter(n => n.length > 2 && n !== "TEST" && n !== "COORDINATORE" && !gone.has(n)))];
+                if (currentUser && gone.has(normalizeRepNameR(currentUser))) {
+                    try { localStorage.removeItem(USER_KEY); } catch (e) {}
+                    currentUser = null;
+                    setTimeout(() => { try { populateNameSelects(); window.changeUser(); } catch (e) {} }, 0);
+                }
                 if (!names.length) return false;
                 OPERATOR_NAMES_R = names;
             }
@@ -1224,6 +1232,14 @@
             return out;
         }
 
+        // 20/12/2026 (Mat): le richieste scritte dall'app (ferie residue dalle Ferie desiderate) hanno il nome in
+        // MAIUSCOLO: qui si mostrano come le altre ("Castellani"), così valgono anche i controlli "è la mia".
+        function nameFix(r) {
+            const up = v => typeof v === "string" && v.length > 2 && /[A-Z]/.test(v) && v === v.toUpperCase() && !/^CENTRALE|^PC /.test(v);
+            if (up(r.name)) r.name = titleCase(r.name);
+            if (up(r.swapWith)) r.swapWith = titleCase(r.swapWith);
+            return r;
+        }
         // Riporta un nome in Title Case (es. "ROSSI" -> "Rossi")
         function titleCase(n) {
             return (n || "").replace(/\w\S*/g, w => w.charAt(0) + w.substring(1).toLowerCase());
@@ -2437,7 +2453,7 @@
         // ============================================================
         authReadyPromise.then(() => onSnapshot(query(collection(db, REQ_COLL), orderBy("timestamp", "desc"), limit(200))   /* 05/12/2026: al massimo le 200 più recenti (meno letture Firebase) */, (snapshot) => {
             requests = [];
-            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
+            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push(nameFix({ id: d.id, ...d.data() })); });
             window.renderRequests();
             tryOpenPendingDeepLink();
             if (!(snapshot.metadata && snapshot.metadata.fromCache)) { offerDraft(); autoAcceptCessioni(); }
