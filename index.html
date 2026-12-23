@@ -819,7 +819,7 @@
         const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, limit, where, getDocs, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, writeBatch, query, orderBy, limit, where, getDocs, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
         const IS_INF = window.PORTALE_INF === true;
@@ -1859,17 +1859,13 @@
             } catch (e) { console.error(e); alert("Non sono riuscito a salvare la risposta: riprova."); }
         };
 
-        async function syncReperibilitaOverrides(requestId, r) {
-            // Rimuove sempre prima gli eventuali override esistenti per questa richiesta,
-            // così una modifica di data/fasce/operatore non lascia residui vecchi.
-            await removeReperibilitaOverrides(requestId);
-
-            if (r.type !== 'copertura_reperibilita') return;
-            if (r.obscured) return; // richiesta ritirata -> nessun override attivo
-            // 09/12/2026: niente più attesa dell'ok del collega, la cessione entra subito
-            if (!r.swapWith || !r.timeSlot || !r.dateFrom) return;
-
+        // Fasce cedute da una richiesta: { "data_fascia": cessione }, vuoto se non c'è niente da scrivere.
+        function cessioniOf(requestId, r) {
             const cessioni = {};
+            if (r.type !== 'copertura_reperibilita') return cessioni;
+            if (r.obscured) return cessioni; // richiesta ritirata -> nessun override attivo
+            // 09/12/2026: niente più attesa dell'ok del collega, la cessione entra subito
+            if (!r.swapWith || !r.timeSlot || !r.dateFrom) return cessioni;
             r.timeSlot.split(", ").map(s => s.trim()).filter(Boolean).forEach(slot => {
                 const slotIndex = SLOT_INDEX[slot];
                 if (slotIndex === undefined) return;
@@ -1884,6 +1880,13 @@
                     updatedAt: new Date().toISOString()
                 };
             });
+            return cessioni;
+        }
+        async function syncReperibilitaOverrides(requestId, r) {
+            // Rimuove sempre prima gli eventuali override esistenti per questa richiesta,
+            // così una modifica di data/fasce/operatore non lascia residui vecchi.
+            await removeReperibilitaOverrides(requestId);
+            const cessioni = cessioniOf(requestId, r);
             if (!Object.keys(cessioni).length) return;
             if (IS_INF) {
                 try { await setDoc(REP_DOC_R(), { cessioni }, { merge: true }); }
@@ -2875,30 +2878,50 @@
                 deleteDoc(doc(db, "turno_overrides", requestId + "_riposo")).catch(() => {})
             ]);
         }
-        async function syncTurnoOverride(requestId, r) {
-            if (r.needsAccept === true && !r.accepted) { await removeTurnoOverrides(requestId); return; }   // aspetta l'ok del collega
+        // Scambi da scrivere per una richiesta: { id documento: dati }, vuoto se non ce ne deve essere nessuno.
+        function turnoOverridesOf(requestId, r) {
+            if (r.needsAccept === true && !r.accepted) return {};   // aspetta l'ok del collega
             // già messo a mano nelle caselle dal coordinatore: niente scambio automatico, sennò si scambia due volte (14/12/2026)
-            if (r.insertedInShifts === true && !r.autoInserted) { await removeTurnoOverrides(requestId); return; }
+            if (r.insertedInShifts === true && !r.autoInserted) return {};
             // passaggio mattina ⇄ pomeriggio senza collega: driverB vuoto, toShift = il turno nuovo
             if (r.type === 'cambio_turno' && r.shiftMove && !r.obscured && r.dateFrom && (r.otherShift === 'M' || r.otherShift === 'P')) {
-                await setDoc(doc(db, "turno_overrides", requestId), { driverA: r.name, driverB: '', fromShift: r.myShift || '', toShift: r.otherShift, requestId: requestId, kind: 'cambio_turno', date: r.dateFrom, updatedAt: new Date().toISOString() });
-                await deleteDoc(doc(db, "turno_overrides", requestId + "_riposo")).catch(() => {});
-                return;
+                return { [requestId]: { driverA: r.name, driverB: '', fromShift: r.myShift || '', toShift: r.otherShift, requestId: requestId, kind: 'cambio_turno', date: r.dateFrom, updatedAt: new Date().toISOString() } };
             }
             if (!isSwapType(r.type) || r.obscured || !r.swapWith || !r.dateFrom ||
                 (r.type === 'cambio_riposo' && !r.restDateOther) || nightNeedsHand(r)) {
-                await removeTurnoOverrides(requestId);   // cambio notte con mattina + notte: lo fa il coordinatore
-                return;
+                return {};   // cambio notte con mattina + notte: lo fa il coordinatore
             }
             // cambio notte in giorni lontani = due scambi di casella: la mia notte e la sua notte
             const second = r.nightSwap ? (r.otherDate || null) : (r.restDateOther || null);
             const base = { driverA: r.name, driverB: r.swapWith, requestId: requestId, kind: r.type, updatedAt: new Date().toISOString() };
-            await setDoc(doc(db, "turno_overrides", requestId), { ...base, date: r.dateFrom });
-            if (second) {
-                await setDoc(doc(db, "turno_overrides", requestId + "_riposo"), { ...base, date: second });
-            } else {
-                await deleteDoc(doc(db, "turno_overrides", requestId + "_riposo")).catch(() => {});
+            const out = { [requestId]: { ...base, date: r.dateFrom } };
+            if (second) out[requestId + "_riposo"] = { ...base, date: second };
+            return out;
+        }
+        async function syncTurnoOverride(requestId, r) {
+            const docs = turnoOverridesOf(requestId, r);
+            if (!docs[requestId]) { await removeTurnoOverrides(requestId); return; }
+            await setDoc(doc(db, "turno_overrides", requestId), docs[requestId]);
+            const rip = requestId + "_riposo";
+            if (docs[rip]) await setDoc(doc(db, "turno_overrides", rip), docs[rip]);
+            else await deleteDoc(doc(db, "turno_overrides", rip)).catch(() => {});
+        }
+
+        // 23/12/2026 (Mat, cambio Berardi-Bianchi): richiesta nuova e scambio/cessione si salvano in un colpo
+        // solo. Prima erano salvataggi uno dopo l'altro: chiudendo la pagina in mezzo la richiesta
+        // restava "In attesa di inserimento" e nei turni non entrava mai.
+        async function createRequestWithLinks(payload, doSyncRep) {
+            const ref = doc(collection(db, REQ_COLL)), id = ref.id, r = { ...payload, obscured: false };
+            const batch = writeBatch(db);
+            batch.set(ref, { ...payload, timestamp: new Date().toISOString(), obscured: false });
+            const cess = doSyncRep ? cessioniOf(id, r) : {}, swaps = IS_INF ? {} : turnoOverridesOf(id, r);   // l'app infermieri non legge turno_overrides
+            if (Object.keys(cess).length) {
+                if (IS_INF) batch.set(REP_DOC_R(), { cessioni: cess }, { merge: true });
+                else Object.keys(cess).forEach(k => batch.set(doc(db, "reperibilita_overrides", k), cess[k]));
             }
+            Object.keys(swaps).forEach(k => batch.set(doc(db, "turno_overrides", k), swaps[k]));
+            await batch.commit();
+            return id;
         }
 
         // Conferma definitiva: qui avviene il vero salvataggio su Firestore.
@@ -2917,7 +2940,7 @@
                 await authReadyPromise; // accesso anonimo fatto prima di scrivere
                 const doSyncRep = BIBBIA_CONFIG_R.autoSyncReperibilita !== false;
                 if (payload.type === 'copertura_reperibilita') payload.autoApplied = doSyncRep;
-                let requestId;
+                let requestId, linked = false;   // linked: scambio e cessione già salvati insieme alla richiesta
                 if (window.editingId) {
                     // Se si cambiano solo le note, la richiesta resta approvata/inserita com'era.
                     // Prima ogni modifica rimetteva l'approvazione "in attesa" e toglieva
@@ -2935,22 +2958,27 @@
                     await updateDoc(doc(db, REQ_COLL, window.editingId), payload);
                     requestId = window.editingId;
                 } else {
-                    const newDocRef = await addDoc(collection(db, REQ_COLL), {
-                        ...payload,
-                        timestamp: new Date().toISOString(),
-                        obscured: false
-                    });
-                    requestId = newDocRef.id;
+                    try { requestId = await createRequestWithLinks(payload, doSyncRep); linked = true; }
+                    catch (e) {
+                        // il collegamento ai turni non è permesso: la richiesta si salva comunque da sola
+                        if (!e || e.code !== 'permission-denied') throw e;
+                        const newDocRef = await addDoc(collection(db, REQ_COLL), {
+                            ...payload,
+                            timestamp: new Date().toISOString(),
+                            obscured: false
+                        });
+                        requestId = newDocRef.id;
+                    }
                     // la richiesta ormai c'è: se qualcosa dopo va storto e si riprova, si aggiorna questa
                     window.editingId = requestId;
                 }
                 // Il collegamento al programma turni non deve far fallire la richiesta già salvata.
-                if (doSyncRep) {
+                if (doSyncRep && !linked) {
                     try { await syncReperibilitaOverrides(requestId, { ...payload, obscured: false }); }
                     catch (e) { console.warn("Cessioni reperibilità non aggiornate:", e); }
                 }
                 // Sempre: se in modifica il tipo non è più un cambio, il vecchio scambio sparisce.
-                try { await syncTurnoOverride(requestId, { ...payload, obscured: false }); }
+                if (!linked) try { await syncTurnoOverride(requestId, { ...payload, obscured: false }); }
                 catch (e) { console.warn("Scambio turno non registrato:", e); }
 
                 document.getElementById('requestForm').reset();
