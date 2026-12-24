@@ -1921,6 +1921,7 @@
             if (!sal) { box.classList.remove('show'); return; }
             const r2 = v => Math.round((Number(v) || 0) * 100) / 100, it = v => String(r2(v)).replace('.', ',');
             const ROWS = [['co', 'Congedo ordinario', 'gg'], ['str', 'Permessi straordinari', 'gg'], ['pn', 'Permessi notte', 'gg'], ['pl', 'Permesso legge', 'ore']];
+            if (sal.res) ROWS.splice(1, 0, ['res', 'Ferie residue ' + (S.year - 1), 'gg']);
             const cells = ROWS.filter(([k]) => sal[k] && Number(sal[k].max) > 0).map(([k, lbl, u]) => {
                 const max = Number(sal[k].max), left = r2(max - (Number(sal[k].used) || 0)), pct = Math.max(0, Math.min(100, left / max * 100));
                 const cls = left <= 0 ? 'out' : pct <= 25 ? 'low' : '';
@@ -1946,7 +1947,9 @@
             if (!key) return null;
             // ore di permesso legge: pubblicate a parte (plOre) dal programma turni
             const pl = S.plOre && S.plOre[key];
-            return pl ? Object.assign({}, S.operatori[key], { pl }) : S.operatori[key];
+            // 24/12/2026: ferie residue dell'anno prima (dal programma turni, da quando l'anno è stato chiuso)
+            const res = S.res && S.res[key];
+            return Object.assign({}, S.operatori[key], pl ? { pl } : null, res ? { res } : null);
         }
         const onSaldi = () => { window.renderMySaldi(); if (typeof updateSaldoBox === 'function') updateSaldoBox(); };
         authReadyPromise.then(() => {
@@ -1955,8 +1958,10 @@
         });
         // Quali contatori interessa ogni tipo di richiesta. Il terzo valore 'h' = in ore o solo informativo
         // (niente controllo sui giorni chiesti).
+        const resOn = () => { const S = saldiR(); return !!(S && S.res); };
         function saldoKeysFor(type) {
-            if (type === 'ferie' || type === 'ferie_anno_prec') return [['co', 'Congedo ordinario']];
+            if (type === 'ferie') return [['co', 'Congedo ordinario']];
+            if (type === 'ferie_anno_prec') return [[resOn() ? 'res' : 'co', 'Congedo ordinario']];
             if (type === 'permesso') return [['str', 'Permessi straordinari']];
             if (type === 'permesso_ore') return [['str', 'Permessi straordinari (in giorni)', 'h']];
             if (type === 'permesso_notte') return [['pn', 'Permessi notte'], ['str', 'Permessi straordinari']];
@@ -1978,7 +1983,7 @@
             if (!keys.length || !sal) { box.style.display = 'none'; return; }
             const lines = keys.filter(([k]) => sal[k]).map(([k, label, h]) => {
                 const c = sal[k] || { used: 0, max: 0 }, left = Math.round((c.max - c.used) * 100) / 100, u = k === 'pl' ? ' ore' : '';
-                return `${label} ${(S && S.year) || ''}: già usati o in calendario <b>${c.used}${u}</b> su ${c.max}${u} \u2014 ${left > 0 ? `restano <b>${left}${u}</b>` : '<b style="color:#b91c1c">nessuno disponibile</b>'}`;
+                return `${label} ${(S && S.year) ? (k === 'res' ? S.year - 1 : S.year) : ''}: già usati o in calendario <b>${c.used}${u}</b> su ${c.max}${u} \u2014 ${left > 0 ? `restano <b>${left}${u}</b>` : '<b style="color:#b91c1c">nessuno disponibile</b>'}`;
             });
             if (!lines.length) { box.style.display = 'none'; return; }
             if (type === 'permesso_notte') lines.push('<span style="font-weight:500">Un permesso notte usa anche un permesso straordinario.</span>');
