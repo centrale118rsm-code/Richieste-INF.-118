@@ -898,8 +898,8 @@
         // "/R" nella casella del turno = titolare (Excel). Nel calendario su Firebase degli infermieri no:
         // lì vale solo il documento "reperibilita".
         let REP_FROM_CELLS = true;
-        // Nominativi: autisti = elenco fisso; infermieri = ricostruito dal programma turni a ogni apertura
-        const KNOWN_DRIVER_NAMES_R = ['BARBIERI','PAZZAGLIA','BIANCHI','SARTI','GHIOTTI','BERARDI','MICHELOTTI','VOLPINI','FABBRI'];
+        // Nominativi: ricostruiti dal programma turni a ogni apertura; per gli autisti si parte dall'elenco fisso
+        const KNOWN_DRIVER_NAMES_R = ['BARBIERI','PAZZAGLIA','BIANCHI','SARTI','GHIOTTI','BERARDI','MICHELOTTI','VOLPINI','FABBRI','BEINAT'];
         let OPERATOR_NAMES_R = IS_INF ? [] : KNOWN_DRIVER_NAMES_R.slice();
 
         function normalizeRepNameR(name) {
@@ -908,7 +908,7 @@
             if (!IS_INF && n.startsWith("MICHELOT")) return "MICHELOTTI";
             return n.replace(/\.$/, "");
         }
-        const isKnownName = n => IS_INF ? OPERATOR_NAMES_R.includes(n) : KNOWN_DRIVER_NAMES_R.includes(n);
+        const isKnownName = n => OPERATOR_NAMES_R.includes(n);
 
         // Autisti: dal foglio grezzo la riga di ciascuno dei 9 autisti noti (colonna B), solo la
         // PRIMA riga per nome (il foglio ha anche righe di riepilogo più in basso).
@@ -1005,6 +1005,14 @@
                 }
                 if (!names.length) return false;
                 OPERATOR_NAMES_R = names;
+            } else {
+                // 28/12/2026 (Mat, Beinat): anche gli autisti seguono l'app: elenco fisso + aggiunti in
+                // Area coordinatore › Operatori - tolti, così un autista nuovo compare qui da solo
+                const oc = st.data().operatorConfig || {}, removed = oc.removed || {};
+                const gone = new Set(Object.keys(removed).filter(n => removed[n]).map(n => normalizeRepNameR(n)));
+                OPERATOR_NAMES_R = [...new Set(KNOWN_DRIVER_NAMES_R
+                    .concat((Array.isArray(oc.added) ? oc.added : []).map(o => normalizeRepNameR(o && o.name))))]
+                    .filter(n => n.length > 2 && n !== "TEST" && n !== "TESTER" && n !== "COORDINATORE" && !gone.has(n));
             }
             const shiftMatrix = {}, shiftSub = {}, rep = {};
             const list = [];
